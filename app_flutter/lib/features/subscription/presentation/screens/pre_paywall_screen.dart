@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/route_constants.dart';
+import '../../../../core/services/analytics_service.dart';
 import '../../../../core/services/revenue_cat_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
@@ -38,14 +39,25 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
     // "Analizando", así que normalmente aquí ya está cacheada.
     if (RevenueCatService.instance.trialEligible == false) {
       _skipping = true;
+      _logFunnelStep('pre_paywall_skipped');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _continue();
       });
       return;
     }
+    _logFunnelStep('pre_paywall');
     // Si aún no se conoce (prewarm del Analizando no terminó o falló),
     // repetir la comprobación aquí como respaldo.
     _prewarmTrialEligibility();
+  }
+
+  /// Esta pantalla es una ruta aparte, fuera de la lista de pasos del
+  /// onboarding, así que su bucle de tracking no la ve: sin este evento el
+  /// tramo plan_preview → paywall_viewed es un punto ciego del embudo.
+  /// step_number fijo (99) porque el nº real depende de los pasos ocultos
+  /// por Remote Config; los embudos filtran por step_name.
+  void _logFunnelStep(String stepName) {
+    AnalyticsService().logOnboardingStep(stepNumber: 99, stepName: stepName);
   }
 
   /// Respaldo: cachea la elegibilidad del trial para que el paywall la lea de
