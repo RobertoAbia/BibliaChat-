@@ -4,6 +4,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/services/analytics_service.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/datasources/user_profile_remote_datasource.dart';
 import '../../data/repositories/user_profile_repository_impl.dart';
@@ -242,10 +243,8 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
       if (userId == null) {
-        state = state.copyWith(
-          isLoading: false,
-          error: 'No hay usuario autenticado',
-        );
+        AnalyticsService().logOnboardingSaveFailed(reason: 'no_user');
+        state = state.copyWith(isLoading: false, error: _saveErrorMessage);
         return false;
       }
 
@@ -258,7 +257,46 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
         timezone = 'America/New_York';
       }
 
-      await _repository.completeOnboarding(
+      // El guardado es un upsert (idempotente): ante un fallo puntual de red
+      // se reintenta en silencio antes de molestar al usuario, que está a un
+      // paso del paywall. Timeout por intento para que una petición colgada
+      // no deje el botón cargando indefinidamente.
+      const maxAttempts = 3;
+      for (var attempt = 1;; attempt++) {
+        try {
+          await _saveOnboarding(userId, timezone)
+              .timeout(const Duration(seconds: 8));
+          break;
+        } catch (_) {
+          if (attempt >= maxAttempts) rethrow;
+          await Future.delayed(Duration(milliseconds: 700 * attempt));
+        }
+      }
+
+      // Cachear localmente: el splash lo usa para no re-mandar al onboarding
+      // a usuarios existentes cuando la red falla o va lenta
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('onboarding_completed_$userId', true);
+      } catch (_) {}
+
+      state = state.copyWith(isLoading: false);
+      return true;
+    } catch (e) {
+      debugPrint('Onboarding: error al guardar tras reintentos - $e');
+      AnalyticsService()
+          .logOnboardingSaveFailed(reason: e.runtimeType.toString());
+      state = state.copyWith(isLoading: false, error: _saveErrorMessage);
+      return false;
+    }
+  }
+
+  static const String _saveErrorMessage =
+      'No hemos podido guardar tus respuestas. Revisa tu conexión y vuelve '
+      'a intentarlo.';
+
+  Future<void> _saveOnboarding(String userId, String? timezone) {
+    return _repository.completeOnboarding(
         userId: userId,
         name: state.name,
         gender: state.genderEnum,
@@ -280,23 +318,6 @@ class OnboardingNotifier extends StateNotifier<OnboardingState> {
         timezone: timezone,
         consentGiven: state.consentGiven,
       );
-
-      // Cachear localmente: el splash lo usa para no re-mandar al onboarding
-      // a usuarios existentes cuando la red falla o va lenta
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('onboarding_completed_$userId', true);
-      } catch (_) {}
-
-      state = state.copyWith(isLoading: false);
-      return true;
-    } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        error: 'Error al guardar: $e',
-      );
-      return false;
-    }
   }
 
   /// Resetea el estado del onboarding

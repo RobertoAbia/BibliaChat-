@@ -9,11 +9,19 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
   final String? motiveDetail;
   final VoidCallback onStart;
 
+  /// true mientras se guardan las respuestas (incluye reintentos silenciosos).
+  final bool isLoading;
+
+  /// true solo si consta que el usuario puede iniciar el trial gratuito.
+  final bool trialAvailable;
+
   const OnboardingPlanPreviewPage({
     super.key,
     required this.motive,
     required this.motiveDetail,
     required this.onStart,
+    this.isLoading = false,
+    this.trialAvailable = false,
   });
 
   @override
@@ -178,9 +186,10 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                 ],
               ),
               child: ElevatedButton(
-                onPressed: onStart,
+                onPressed: isLoading ? null : onStart,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
+                  disabledBackgroundColor: Colors.transparent,
                   shadowColor: Colors.transparent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -189,21 +198,33 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                   minimumSize: Size.zero,
                   padding: EdgeInsets.zero,
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Comenzar mi viaje',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                child: isLoading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            trialAvailable
+                                ? 'Comenzar gratis'
+                                : 'Comenzar mi viaje',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.chevron_right,
+                              size: 22, color: Colors.white),
+                        ],
                       ),
-                    ),
-                    SizedBox(width: 8),
-                    Icon(Icons.chevron_right, size: 22, color: Colors.white),
-                  ],
-                ),
               ),
             ),
           ),

@@ -166,8 +166,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           }
         }());
       }
-      // Mostrar pantallas intro antes del paywall
-      context.go(RouteConstants.prePaywall);
+      // Pantalla de "3 días gratis" antes del paywall, salvo que se oculte
+      // por Remote Config (`pre_paywall` en onboarding_hidden_steps).
+      final skipPrePaywall =
+          RemoteConfigService().hiddenOnboardingSteps.contains('pre_paywall');
+      context.go(skipPrePaywall
+          ? '${RouteConstants.paywall}?gate=true'
+          : RouteConstants.prePaywall);
     } else if (mounted) {
       // Mostrar error
       final state = ref.read(onboardingProvider);
@@ -618,6 +623,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             return OnboardingPlanPreviewPage(
               motive: state.motive,
               motiveDetail: state.motiveDetail,
+              isLoading: state.isLoading,
+              // Solo con elegibilidad CONFIRMADA (se pregunta en "Analizando"):
+              // a quien ya gastó el trial Apple le cobra al instante.
+              trialAvailable: RevenueCatService.instance.trialEligible == true,
               onStart: _completeOnboarding,
             );
           },

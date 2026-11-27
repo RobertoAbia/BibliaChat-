@@ -48,6 +48,16 @@ class AnalyticsService {
     );
   }
 
+  /// El guardado final del onboarding falló tras agotar los reintentos: el
+  /// usuario se queda en plan_preview sin llegar al paywall.
+  Future<void> logOnboardingSaveFailed({required String reason}) async {
+    if (kIsWeb) return;
+    await _analytics.logEvent(
+      name: 'onboarding_save_failed',
+      parameters: {'reason': reason},
+    );
+  }
+
   /// Resultado del prompt de ATT (App Tracking Transparency) en iOS
   Future<void> logAttPromptResult(String status) async {
     if (kIsWeb) return;

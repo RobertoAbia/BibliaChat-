@@ -18,6 +18,8 @@ class RemoteConfigService {
   ///  - Texto plano separado por coma: `age,gender,reminder`
   ///  - JSON array: `["age","gender","reminder"]`
   /// Vacío = no se oculta nada (default).
+  /// Además de los pasos del onboarding admite `pre_paywall`, que salta la
+  /// pantalla de "3 días gratis" y lleva directo del plan preview al paywall.
   static const String hiddenStepsKey = 'onboarding_hidden_steps';
 
   /// Plan preseleccionado en el paywall: `annual`, `monthly` o `auto`
