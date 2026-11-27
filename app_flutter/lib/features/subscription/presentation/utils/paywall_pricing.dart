@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
+import '../../../../core/services/revenue_cat_service.dart';
+
 enum BillingUnit { day, week, month, year }
 
 /// Periodo de facturación de una suscripción, leído del producto real
@@ -117,6 +119,39 @@ class BillingPeriod {
     return 'cada $count $_pluralNoun';
   }
 
+  /// Duración: "1 semana", "3 meses"...
+  String get durationPhrase {
+    if (count != 1) return '$count $_pluralNoun';
+    switch (unit) {
+      case BillingUnit.day:
+        return '1 día';
+      case BillingUnit.week:
+        return '1 semana';
+      case BillingUnit.month:
+        return '1 mes';
+      case BillingUnit.year:
+        return '1 año';
+    }
+  }
+
+  /// Primer tramo: "la primera semana", "los primeros 3 meses"...
+  String get firstPhrase {
+    final feminine = unit == BillingUnit.week;
+    if (count != 1) {
+      return '${feminine ? 'las primeras' : 'los primeros'} $count $_pluralNoun';
+    }
+    switch (unit) {
+      case BillingUnit.day:
+        return 'el primer día';
+      case BillingUnit.week:
+        return 'la primera semana';
+      case BillingUnit.month:
+        return 'el primer mes';
+      case BillingUnit.year:
+        return 'el primer año';
+    }
+  }
+
   /// Sufijo de precio: "/sem", "/mes", "/año", "/3 meses"...
   String get unitSuffix {
     if (count == 1) {
@@ -190,22 +225,36 @@ class PaywallPricing {
 
   /// Días de prueba gratuita del paquete, o null si el producto no tiene
   /// trial gratuito (intro price con precio 0).
-  static int? freeTrialDays(Package? package) {
+  static int? freeTrialDays(Package? package) =>
+      RevenueCatService.freeTrialDaysOf(package);
+
+  /// Texto de una oferta introductoria DE PAGO (precio rebajado al empezar),
+  /// o null si el paquete no tiene o si su oferta es un trial gratuito.
+  /// Ej.: "$0.99 la primera semana", "$1.99 al mes durante 3 meses".
+  static String? paidIntroText(Package? package) {
     final intro = package?.storeProduct.introductoryPrice;
-    if (intro == null || intro.price > 0) return null;
-    final units = intro.periodNumberOfUnits;
+    if (intro == null || intro.price <= 0) return null;
+    final BillingUnit unit;
     switch (intro.periodUnit) {
       case PeriodUnit.day:
-        return units;
+        unit = BillingUnit.day;
       case PeriodUnit.week:
-        return units * 7;
+        unit = BillingUnit.week;
       case PeriodUnit.month:
-        return units * 30;
+        unit = BillingUnit.month;
       case PeriodUnit.year:
-        return units * 365;
+        unit = BillingUnit.year;
       case PeriodUnit.unknown:
         return null;
     }
+    final each = BillingPeriod(intro.periodNumberOfUnits, unit);
+    if (intro.cycles <= 1) {
+      // Pago único por todo el periodo introductorio.
+      return '${intro.priceString} ${each.firstPhrase}';
+    }
+    // Pago recurrente rebajado durante varios periodos.
+    final total = BillingPeriod(each.count * intro.cycles, unit);
+    return '${intro.priceString} ${each.perPhrase} durante ${total.durationPhrase}';
   }
 
   static bool hasFreeTrial(Package? package) => freeTrialDays(package) != null;

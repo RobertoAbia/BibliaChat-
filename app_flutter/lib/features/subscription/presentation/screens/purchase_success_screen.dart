@@ -11,7 +11,14 @@ class PurchaseSuccessScreen extends StatefulWidget {
   /// con trial). Solo entonces se programa el recordatorio de fin de prueba.
   final bool isTrialStart;
 
-  const PurchaseSuccessScreen({super.key, this.isTrialStart = false});
+  /// Duración del trial comprado (para programar el aviso de fin de prueba).
+  final int trialDays;
+
+  const PurchaseSuccessScreen({
+    super.key,
+    this.isTrialStart = false,
+    this.trialDays = 3,
+  });
 
   @override
   State<PurchaseSuccessScreen> createState() => _PurchaseSuccessScreenState();
@@ -47,7 +54,8 @@ class _PurchaseSuccessScreenState extends State<PurchaseSuccessScreen>
     // reintento de _continue (tras el priming de permiso) cubre ese caso.
     if (widget.isTrialStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        NotificationService().scheduleTrialReminder();
+        NotificationService()
+            .scheduleTrialReminder(trialDays: widget.trialDays);
       });
     }
   }
@@ -64,7 +72,8 @@ class _PurchaseSuccessScreenState extends State<PurchaseSuccessScreen>
     // Recordatorio de fin de trial: solo si esta compra inició un trial real.
     // Se programa DESPUÉS del priming, cuando ya se ha concedido el permiso.
     if (widget.isTrialStart) {
-      await NotificationService().scheduleTrialReminder();
+      await NotificationService()
+          .scheduleTrialReminder(trialDays: widget.trialDays);
     }
     if (mounted) context.go(RouteConstants.home);
   }

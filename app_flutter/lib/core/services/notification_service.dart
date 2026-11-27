@@ -329,12 +329,21 @@ class NotificationService {
     }
   }
 
-  /// Programa una notificación local para recordar que el trial termina en 2 días.
-  /// Se llama 1 día después de la compra con trial (3 días - 1 = 2 días restantes).
   static const int _trialReminderId = 9999;
 
-  Future<void> scheduleTrialReminder() async {
+  /// Días tras la compra en que se avisa de que el trial se acaba: cuando
+  /// quedan 2 días (o al día siguiente en trials cortos).
+  static int trialReminderDelayDays(int trialDays) =>
+      trialDays > 3 ? trialDays - 2 : 1;
+
+  /// Programa una notificación local que avisa antes de que termine el trial
+  /// (y llegue el primer cobro), según la duración real del trial comprado.
+  Future<void> scheduleTrialReminder({int trialDays = 3}) async {
     if (kIsWeb) return;
+    final delayDays = trialReminderDelayDays(trialDays);
+    final remainingDays = trialDays - delayDays;
+    // Trial de 1 día: no queda margen para avisar antes del cobro.
+    if (remainingDays < 1) return;
 
     try {
       // Asegurar que tiene permiso de notificaciones
@@ -357,12 +366,13 @@ class NotificationService {
         _timezoneInitialized = true;
       }
 
-      final scheduledDate = tz.TZDateTime.now(tz.local).add(const Duration(days: 1));
+      final scheduledDate =
+          tz.TZDateTime.now(tz.local).add(Duration(days: delayDays));
 
       await _localNotifications.zonedSchedule(
         _trialReminderId,
         '⏰ Tu prueba gratuita termina pronto',
-        'Quedan 2 días de tu prueba gratuita. ¡Disfruta de todas las funciones!',
+        '${remainingDays == 1 ? 'Queda 1 día' : 'Quedan $remainingDays días'} de tu prueba gratuita. ¡Disfruta de todas las funciones!',
         scheduledDate,
         const NotificationDetails(
           android: AndroidNotificationDetails(

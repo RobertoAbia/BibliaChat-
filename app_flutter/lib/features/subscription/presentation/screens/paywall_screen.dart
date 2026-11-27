@@ -350,6 +350,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         (_selected == _Plan.long ? longPeriod : shortPeriod)?.unitSuffix ?? '';
     final showTrialCopy = selectedTrialDays != null;
 
+    // Oferta introductoria de pago (precio rebajado al empezar): igual que el
+    // trial, solo se anuncia a quien Apple considera elegible.
+    final longIntro =
+        _isEligibleForTrial ? PaywallPricing.paidIntroText(longPackage) : null;
+    final shortIntro =
+        _isEligibleForTrial ? PaywallPricing.paidIntroText(shortPackage) : null;
+    final selectedIntro = _selected == _Plan.long ? longIntro : shortIntro;
+
     // El toggle "probar gratis" solo tiene sentido si hay dos planes y
     // exactamente uno de ellos tiene trial.
     final _Plan? trialPlan = (shortPackage != null && longPackage != null) &&
@@ -483,7 +491,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                   : longPeriod?.accessTitle ?? 'Acceso Premium',
                               subtitle: longTrialDays != null
                                   ? 'Después, $longPrice ${longPeriod?.perPhrase ?? ''} · Sin cobros ahora'
-                                  : 'Suscribiéndote por $longPrice ${longPeriod?.perPhrase ?? ''}',
+                                  : longIntro != null
+                                      ? '$longIntro · Después, $longPrice ${longPeriod?.perPhrase ?? ''}'
+                                      : 'Suscribiéndote por $longPrice ${longPeriod?.perPhrase ?? ''}',
                               priceValue: longEquivalent ?? longPrice,
                               priceUnit: (longEquivalent != null
                                           ? equivalentPeriod
@@ -504,7 +514,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                       'Acceso Premium',
                               subtitle: shortTrialDays != null
                                   ? 'Después, $shortPrice ${shortPeriod?.perPhrase ?? ''} · Sin cobros ahora'
-                                  : null,
+                                  : shortIntro != null
+                                      ? '$shortIntro · Después, $shortPrice ${shortPeriod?.perPhrase ?? ''}'
+                                      : null,
                               priceValue: shortPrice,
                               priceUnit: shortPeriod?.unitSuffix ?? '',
                             ),
@@ -528,7 +540,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           child: Text(
                             showTrialCopy
                                 ? 'Hoy no pagas nada. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
-                                : 'Cancela en cualquier momento, sin compromiso.',
+                                : selectedIntro != null
+                                    ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
+                                    : 'Cancela en cualquier momento, sin compromiso.',
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppTheme.textSecondary,
@@ -582,7 +596,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                 onPressed: () => _handleCTA(
                                   shortPackage,
                                   longPackage,
-                                  isTrialStart: showTrialCopy,
+                                  trialDays: selectedTrialDays,
                                 ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.transparent,
@@ -982,12 +996,12 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   void _handleCTA(
     Package? shortPackage,
     Package? longPackage, {
-    required bool isTrialStart,
+    required int? trialDays,
   }) {
     final package =
         _selected == _Plan.long ? longPackage : shortPackage;
     if (package != null) {
-      _handlePurchase(package, isTrialStart: isTrialStart);
+      _handlePurchase(package, trialDays: trialDays);
       return;
     }
     // El paquete del plan seleccionado no cargó (caso raro: offerings a
@@ -1002,14 +1016,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     );
   }
 
+  /// [trialDays] != null si esta compra inicia un trial real (usuario
+  /// elegible + plan con trial). Se captura ANTES de comprar porque después
+  /// la elegibilidad siempre da false.
   Future<void> _handlePurchase(Package package,
-      {required bool isTrialStart}) async {
-    // ¿Esta compra inicia un trial real? Solo si el usuario es elegible y el
-    // plan seleccionado tiene trial. Se captura ANTES de comprar porque después
-    // de comprar la elegibilidad siempre da false.
+      {required int? trialDays}) async {
     final success = await ref.read(subscriptionProvider.notifier).purchasePackage(package);
     if (success && mounted) {
-      context.go('${RouteConstants.purchaseSuccess}?trial=$isTrialStart');
+      context.go(trialDays != null
+          ? '${RouteConstants.purchaseSuccess}?trial=true&days=$trialDays'
+          : '${RouteConstants.purchaseSuccess}?trial=false');
     }
   }
 

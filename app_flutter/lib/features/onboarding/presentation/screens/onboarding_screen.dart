@@ -624,9 +624,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               motive: state.motive,
               motiveDetail: state.motiveDetail,
               isLoading: state.isLoading,
-              // Solo con elegibilidad CONFIRMADA (se pregunta en "Analizando"):
-              // a quien ya gastó el trial Apple le cobra al instante.
-              trialAvailable: RevenueCatService.instance.trialEligible == true,
+              // Solo si consta que la oferta del paywall tiene trial gratuito
+              // Y el usuario es elegible (se comprueba en "Analizando"): si no,
+              // Apple cobraría al instante.
+              trialAvailable:
+                  (RevenueCatService.instance.availableTrialDays ?? 0) > 0,
               onStart: _completeOnboarding,
             );
           },

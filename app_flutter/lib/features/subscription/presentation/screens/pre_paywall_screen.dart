@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/services/analytics_service.dart';
+import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/revenue_cat_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
@@ -11,8 +12,9 @@ import '../providers/subscription_provider.dart';
 import '../utils/paywall_pricing.dart';
 
 /// Pantalla "trial preview" antes del paywall: título personalizado
-/// (nombre + 3 días gratis + objetivo del onboarding) + timeline de 3 días +
-/// microcopy + CTA. También precalienta RevenueCat para que el paywall sea instantáneo.
+/// (nombre + N días gratis + objetivo del onboarding) + timeline del trial +
+/// microcopy + CTA. N sale del trial real de la oferta; si la oferta no tiene
+/// trial o el usuario no es elegible, la pantalla se salta entera.
 class PrePaywallScreen extends ConsumerStatefulWidget {
   const PrePaywallScreen({super.key});
 
@@ -25,6 +27,10 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
   /// en ese estado se pinta solo el fondo (ni un frame del timeline falso).
   bool _skipping = false;
 
+  /// Días de prueba gratuita que promete la pantalla (los de la oferta real).
+  /// null = aún no se sabe: mientras tanto se pinta solo el fondo.
+  int? _trialDays;
+
   @override
   void initState() {
     super.initState();
@@ -32,12 +38,13 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
     // a cargar los offerings mientras el usuario lee esta pantalla. Así el paywall
     // aparece con los precios reales al instante, no con placeholders.
     ref.read(subscriptionProvider);
-    // Toda esta pantalla es una promesa de "3 días gratis": si ya se sabe que
-    // el usuario NO es elegible (trial consumido), mostrarla sería mentirle
-    // (Apple cobraría al instante) — saltar directo al paywall, que ya pinta
-    // el copy sin trial. La elegibilidad se precalienta en la pantalla de
-    // "Analizando", así que normalmente aquí ya está cacheada.
-    if (RevenueCatService.instance.trialEligible == false) {
+    // Toda esta pantalla es una promesa de días gratis: si la oferta del
+    // paywall no tiene trial, o el usuario ya lo consumió, mostrarla sería
+    // mentirle (Apple cobraría al instante) — saltar directo al paywall, que
+    // pinta el copy real. Ambos datos se precalientan en "Analizando", así
+    // que normalmente aquí ya están cacheados.
+    final rc = RevenueCatService.instance;
+    if (rc.trialEligible == false || rc.offerTrialDays == 0) {
       _skipping = true;
       _logFunnelStep('pre_paywall_skipped');
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -45,9 +52,10 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
       });
       return;
     }
-    _logFunnelStep('pre_paywall');
-    // Si aún no se conoce (prewarm del Analizando no terminó o falló),
-    // repetir la comprobación aquí como respaldo.
+    _trialDays = rc.offerTrialDays;
+    if (_trialDays != null) _logFunnelStep('pre_paywall');
+    // Respaldo por si el prewarm del Analizando no terminó o falló, y
+    // re-verificación de la elegibilidad.
     _prewarmTrialEligibility();
   }
 
@@ -60,16 +68,21 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
     AnalyticsService().logOnboardingStep(stepNumber: 99, stepName: stepName);
   }
 
-  /// Respaldo: cachea la elegibilidad del trial para que el paywall la lea de
-  /// forma síncrona y no parpadee. No-crítico.
   Future<void> _prewarmTrialEligibility() async {
-    await RevenueCatService.instance.prewarmTrialEligibility();
-    // Resultado fresco: sin elegibilidad, el timeline de 3 días que el
-    // usuario tiene delante es falso — pasar al paywall.
-    if (RevenueCatService.instance.trialEligible == false && mounted) {
+    final rc = RevenueCatService.instance;
+    await rc.prewarmTrialEligibility();
+    if (!mounted) return;
+    final days = rc.offerTrialDays;
+    // Sin trial confirmado (oferta sin trial, usuario no elegible, o no se
+    // pudo saber): la promesa de días gratis sería falsa — pasar al paywall.
+    if (rc.trialEligible == false || days == null || days == 0) {
+      if (_trialDays == null) _logFunnelStep('pre_paywall_skipped');
       setState(() => _skipping = true);
       _continue();
+      return;
     }
+    if (_trialDays == null) _logFunnelStep('pre_paywall');
+    if (_trialDays != days) setState(() => _trialDays = days);
   }
 
   void _continue() {
@@ -78,8 +91,10 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Saltando al paywall: solo el fondo, para que la transición sea invisible.
-    if (_skipping) {
+    // Saltando al paywall, o aún sin saber cuántos días gratis hay: solo el
+    // fondo, para no pintar ni un frame de una promesa sin confirmar.
+    final trialDays = _trialDays;
+    if (_skipping || trialDays == null) {
       return Scaffold(
         body: Container(
           decoration: const BoxDecoration(
@@ -95,6 +110,10 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
     final namePrefix = (name != null && name.trim().isNotEmpty)
         ? '${name.trim()}, aquí tienes '
         : 'Aquí tienes ';
+    final daysLabel = trialDays == 1 ? '1 día' : '$trialDays días';
+    // Día en que llega el aviso de fin de prueba (el de la compra es el 1).
+    final reminderDay =
+        NotificationService.trialReminderDelayDays(trialDays) + 1;
 
     return Scaffold(
       body: Container(
@@ -119,9 +138,10 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
                         TextSpan(
                           children: [
                             TextSpan(text: namePrefix),
-                            const TextSpan(
-                              text: '3 días gratis',
-                              style: TextStyle(color: AppTheme.primaryColor),
+                            TextSpan(
+                              text: '$daysLabel gratis',
+                              style:
+                                  const TextStyle(color: AppTheme.primaryColor),
                             ),
                             TextSpan(text: ' para $objective'),
                           ],
@@ -137,19 +157,22 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
 
                       const SizedBox(height: 44),
 
-                      // Timeline de 3 días
+                      // Timeline del trial
                       _buildTimelineItem(
                         title: 'Hoy',
                         subtitle: 'Acceso completo a Biblia Chat',
                         isLast: false,
                       ),
+                      // El aviso solo cabe si queda al menos un día entre
+                      // él y el fin de la prueba.
+                      if (reminderDay < trialDays)
+                        _buildTimelineItem(
+                          title: 'Día $reminderDay',
+                          subtitle: 'Te avisaremos antes de cualquier cobro',
+                          isLast: false,
+                        ),
                       _buildTimelineItem(
-                        title: 'Día 2',
-                        subtitle: 'Te avisaremos antes de cualquier cobro',
-                        isLast: false,
-                      ),
-                      _buildTimelineItem(
-                        title: 'Día 3',
+                        title: 'Día $trialDays',
                         subtitle: 'Termina tu prueba — cancela cuando quieras',
                         isLast: true,
                       ),
@@ -218,22 +241,23 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
                         minimumSize: Size.zero,
                         padding: EdgeInsets.zero,
                       ),
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Empezar mis 3 días gratis',
+                              'Empezar $daysLabel gratis',
                               maxLines: 1,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white,
                               ),
                             ),
-                            SizedBox(width: 8),
-                            Icon(Icons.chevron_right, size: 22, color: Colors.white),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.chevron_right,
+                                size: 22, color: Colors.white),
                           ],
                         ),
                       ),

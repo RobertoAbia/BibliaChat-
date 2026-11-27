@@ -1,3 +1,4 @@
+import 'package:biblia_chat/core/services/notification_service.dart';
 import 'package:biblia_chat/features/subscription/presentation/utils/paywall_pricing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
@@ -7,12 +8,13 @@ Package _pkg(
   double price,
   String? period, {
   PackageType type = PackageType.custom,
+  IntroductoryPrice? intro,
 }) {
   return Package(
     id,
     type,
     StoreProduct(id, '', id, price, '\$$price', 'USD',
-        subscriptionPeriod: period),
+        subscriptionPeriod: period, introductoryPrice: intro),
     const PresentedOfferingContext('test', null, null),
   );
 }
@@ -87,5 +89,45 @@ void main() {
           isNull);
       expect(PaywallPricing.savingsPercent(annual, monthly), isNull);
     });
+  });
+
+  group('Ofertas introductorias', () {
+    Package weeklyWith(IntroductoryPrice intro) =>
+        _pkg('weekly', 4.99, 'P1W', intro: intro);
+
+    test('trial gratuito: cuenta los días y no es oferta de pago', () {
+      final p = weeklyWith(
+          const IntroductoryPrice(0, '\$0.00', 'P1W', 1, PeriodUnit.week, 1));
+      expect(PaywallPricing.freeTrialDays(p), 7);
+      expect(PaywallPricing.paidIntroText(p), isNull);
+    });
+
+    test('precio rebajado en un solo pago', () {
+      final p = weeklyWith(
+          const IntroductoryPrice(0.99, '\$0.99', 'P1W', 1, PeriodUnit.week, 1));
+      expect(PaywallPricing.freeTrialDays(p), isNull);
+      expect(PaywallPricing.paidIntroText(p), '\$0.99 la primera semana');
+    });
+
+    test('precio rebajado recurrente durante varios periodos', () {
+      final p = _pkg('monthly', 14.99, 'P1M',
+          intro: const IntroductoryPrice(
+              1.99, '\$1.99', 'P1M', 3, PeriodUnit.month, 1));
+      expect(PaywallPricing.paidIntroText(p), '\$1.99 al mes durante 3 meses');
+    });
+
+    test('sin oferta introductoria no hay trial ni texto', () {
+      final p = _pkg('weekly', 4.99, 'P1W');
+      expect(PaywallPricing.freeTrialDays(p), isNull);
+      expect(PaywallPricing.paidIntroText(p), isNull);
+    });
+  });
+
+  test('el aviso de fin de trial llega cuando quedan 2 días (o al día siguiente)',
+      () {
+    expect(NotificationService.trialReminderDelayDays(3), 1);
+    expect(NotificationService.trialReminderDelayDays(7), 5);
+    expect(NotificationService.trialReminderDelayDays(2), 1);
+    expect(NotificationService.trialReminderDelayDays(1), 1);
   });
 }

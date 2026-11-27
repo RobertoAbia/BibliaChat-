@@ -148,6 +148,40 @@ class RevenueCatService {
     }
   }
 
+  /// Días de prueba gratuita que ofrece la oferta del paywall (el mayor de
+  /// sus planes): null = aún no se sabe, 0 = la oferta no tiene trial.
+  /// Es un dato de la OFERTA, no del usuario; la elegibilidad va aparte.
+  int? _offerTrialDays;
+  int? get offerTrialDays => _offerTrialDays;
+
+  /// Días de prueba gratuita que ESTE usuario puede obtener hoy: combina lo
+  /// que ofrece la oferta con su elegibilidad. null = aún no se sabe.
+  int? get availableTrialDays {
+    if (_trialEligible == false || _offerTrialDays == 0) return 0;
+    if (_trialEligible == true) return _offerTrialDays;
+    return null;
+  }
+
+  /// Días de prueba gratuita de un paquete, o null si no tiene trial gratuito
+  /// (sin oferta introductoria, o con oferta introductoria de pago).
+  static int? freeTrialDaysOf(Package? package) {
+    final intro = package?.storeProduct.introductoryPrice;
+    if (intro == null || intro.price > 0) return null;
+    final units = intro.periodNumberOfUnits;
+    switch (intro.periodUnit) {
+      case PeriodUnit.day:
+        return units;
+      case PeriodUnit.week:
+        return units * 7;
+      case PeriodUnit.month:
+        return units * 30;
+      case PeriodUnit.year:
+        return units * 365;
+      case PeriodUnit.unknown:
+        return null;
+    }
+  }
+
   /// Valor cacheado de elegibilidad de trial (null si aún no se ha comprobado).
   /// Permite que el paywall lo lea de forma síncrona en el primer frame.
   bool? get trialEligible => _trialEligible;
@@ -194,20 +228,29 @@ class RevenueCatService {
     }
   }
 
-  /// Precalienta la elegibilidad del trial consultando los offerings y
-  /// preguntando a Apple. Pensado para llamarse varias pantallas antes del
-  /// pre-paywall (p.ej. durante "Analizando tus respuestas"), de modo que
-  /// cuando el usuario llegue allí `trialEligible` ya esté cacheado y no haya
-  /// ningún parpadeo. Fire-and-forget y no-crítico: si falla, el pre-paywall
-  /// repite la comprobación.
+  /// Precalienta lo que el onboarding necesita saber del trial ANTES de
+  /// llegar al paywall: cuántos días gratis ofrece la oferta seleccionada y
+  /// si Apple considera elegible al usuario. Pensado para llamarse varias
+  /// pantallas antes del pre-paywall (p.ej. durante "Analizando tus
+  /// respuestas"), de modo que allí ya esté todo cacheado y no haya parpadeo.
+  /// Fire-and-forget y no-crítico: si falla, el pre-paywall lo repite.
   Future<void> prewarmTrialEligibility() async {
-    if (!isAvailable || _trialEligible != null) return;
+    if (!isAvailable) return;
+    if (_trialEligible != null && _offerTrialDays != null) return;
     try {
       final offering = paywallOffering(await getOfferings());
-      final productIds = (offering?.availablePackages ?? const <Package>[])
-          .map((p) => p.storeProduct.identifier)
+      if (offering == null) return;
+      // Mismos planes que pinta el paywall: los dos primeros paquetes de
+      // suscripción de la oferta.
+      final plans = offering.availablePackages
+          .where((p) => p.packageType != PackageType.lifetime)
+          .take(2)
           .toList();
-      if (productIds.isNotEmpty) {
+      _offerTrialDays = plans
+          .map((p) => freeTrialDaysOf(p) ?? 0)
+          .fold<int>(0, (a, b) => a > b ? a : b);
+      final productIds = plans.map((p) => p.storeProduct.identifier).toList();
+      if (productIds.isNotEmpty && _trialEligible == null) {
         await isEligibleForTrial(productIds);
       }
     } catch (e) {

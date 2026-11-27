@@ -98,6 +98,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'purchaseSuccess',
         builder: (context, state) => PurchaseSuccessScreen(
           isTrialStart: state.uri.queryParameters['trial'] == 'true',
+          trialDays:
+              int.tryParse(state.uri.queryParameters['days'] ?? '') ?? 3,
         ),
       ),
 
