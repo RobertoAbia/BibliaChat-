@@ -259,6 +259,22 @@ class PaywallPricing {
 
   static bool hasFreeTrial(Package? package) => freeTrialDays(package) != null;
 
+  /// Formatea [amount] copiando el formato del precio que da la tienda para
+  /// ese producto (símbolo, su posición y separador decimal), de modo que un
+  /// importe calculado por la app se lea igual que los que vienen de la
+  /// tienda: "44,99 €" → "3,75 €"; "$39.99" → "$3.33".
+  static String formatLike(double amount, StoreProduct product) {
+    final template = product.priceString;
+    final match = RegExp(r'\d[\d.,]*').firstMatch(template);
+    if (match == null) return formatPrice(amount, product.currencyCode);
+    final number = match.group(0)!;
+    final decimal = RegExp(r'[.,](?=\d{1,2}$)').firstMatch(number)?.group(0);
+    final formatted = decimal == null
+        ? amount.round().toString()
+        : amount.toStringAsFixed(2).replaceFirst('.', decimal);
+    return template.replaceRange(match.start, match.end, formatted);
+  }
+
   /// Precio formateado con la moneda del producto (ej. "$3.33").
   static String formatPrice(double amount, String currencyCode) {
     try {
@@ -276,8 +292,7 @@ class PaywallPricing {
     final period = BillingPeriod.of(long);
     if (product == null || period == null || per == null) return null;
     if (product.price <= 0 || per.days >= period.days * 0.99) return null;
-    return formatPrice(
-        product.price * per.days / period.days, product.currencyCode);
+    return formatLike(product.price * per.days / period.days, product);
   }
 
   /// Porcentaje de ahorro del plan largo frente a pagar el corto durante el

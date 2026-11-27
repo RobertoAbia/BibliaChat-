@@ -84,6 +84,18 @@ void main() {
       expect(PaywallPricing.savingsPercent(weekly, annual), 85);
     });
 
+    test('el importe calculado copia el formato de precio de la tienda', () {
+      final euros = Package(
+        'annual',
+        PackageType.annual,
+        const StoreProduct('annual', '', 'annual', 44.99, '44,99 €', 'EUR',
+            subscriptionPeriod: 'P1Y'),
+        const PresentedOfferingContext('test', null, null),
+      );
+      expect(PaywallPricing.equivalentPrice(euros, BillingPeriod.month),
+          '3,75 €');
+    });
+
     test('no hay equivalente ni ahorro contra un periodo igual o mayor', () {
       expect(PaywallPricing.equivalentPrice(monthly, BillingPeriod.month),
           isNull);

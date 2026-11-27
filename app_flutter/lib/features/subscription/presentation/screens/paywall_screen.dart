@@ -456,6 +456,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     // Prueba social — en el bloque fijo: dentro del scroll
                     // quedaba cortada por el límite del área scrolleable en
                     // pantallas pequeñas
+                    const SizedBox(height: 12),
                     _buildSocialProof(),
                     const SizedBox(height: 12),
 
@@ -614,7 +615,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                     Text(
                                       showTrialCopy
                                           ? 'Empezar $selectedTrialDays días gratis'
-                                          : 'Suscríbete',
+                                          : 'Comenzar ahora',
                                       style: const TextStyle(
                                         fontSize: 17,
                                         fontWeight: FontWeight.w600,
@@ -1006,7 +1007,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     }
     // El paquete del plan seleccionado no cargó (caso raro: offerings a
     // medias). Reintentar e informar — NUNCA cerrar en silencio: el usuario
-    // acaba de pulsar "Suscríbete" con máxima intención de compra.
+    // acaba de pulsar el CTA de compra con máxima intención de compra.
     ref.read(subscriptionProvider.notifier).refresh();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
