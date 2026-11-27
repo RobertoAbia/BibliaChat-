@@ -113,8 +113,12 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                       color: AppTheme.surfaceLight.withOpacity(0.5),
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // FittedBox: en pantallas estrechas o con la letra del
+                  // sistema ampliada, la barra encoge en vez de desbordarse.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.checklist_outlined,
@@ -153,6 +157,7 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                                 ),
                       ),
                     ],
+                  ),
                   ),
                 ),
 
@@ -207,8 +212,10 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                           color: Colors.white,
                         ),
                       )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             trialAvailable
@@ -224,6 +231,7 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                           const Icon(Icons.chevron_right,
                               size: 22, color: Colors.white),
                         ],
+                      ),
                       ),
               ),
             ),
