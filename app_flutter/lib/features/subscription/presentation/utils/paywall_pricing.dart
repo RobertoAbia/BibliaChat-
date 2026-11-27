@@ -1,11 +1,192 @@
 import 'package:intl/intl.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
+enum BillingUnit { day, week, month, year }
+
+/// Periodo de facturación de una suscripción, leído del producto real
+/// (P1W, P1M, P1Y...). De aquí salen todos los textos de periodo del paywall,
+/// de modo que un plan nuevo (p.ej. semanal) se pinta bien sin tocar código.
+class BillingPeriod {
+  final int count;
+  final BillingUnit unit;
+
+  const BillingPeriod(this.count, this.unit);
+
+  static const BillingPeriod month = BillingPeriod(1, BillingUnit.month);
+
+  /// Periodo del paquete, o null si no es una suscripción periódica
+  /// (lifetime, consumible...).
+  static BillingPeriod? of(Package? package) {
+    if (package == null) return null;
+    final iso = package.storeProduct.subscriptionPeriod;
+    final parsed = iso == null ? null : parseIso(iso);
+    if (parsed != null) return parsed;
+    switch (package.packageType) {
+      case PackageType.weekly:
+        return const BillingPeriod(1, BillingUnit.week);
+      case PackageType.monthly:
+        return month;
+      case PackageType.twoMonth:
+        return const BillingPeriod(2, BillingUnit.month);
+      case PackageType.threeMonth:
+        return const BillingPeriod(3, BillingUnit.month);
+      case PackageType.sixMonth:
+        return const BillingPeriod(6, BillingUnit.month);
+      case PackageType.annual:
+        return const BillingPeriod(1, BillingUnit.year);
+      default:
+        return null;
+    }
+  }
+
+  /// Parsea una duración ISO 8601 simple (`P1W`, `P7D`, `P3M`, `P1Y`).
+  static BillingPeriod? parseIso(String iso) {
+    final m = RegExp(r'^P(\d+)([DWMY])$').firstMatch(iso.trim().toUpperCase());
+    if (m == null) return null;
+    final n = int.parse(m.group(1)!);
+    if (n <= 0) return null;
+    switch (m.group(2)) {
+      case 'D':
+        // Las tiendas a veces expresan la semana como P7D.
+        return n % 7 == 0
+            ? BillingPeriod(n ~/ 7, BillingUnit.week)
+            : BillingPeriod(n, BillingUnit.day);
+      case 'W':
+        return BillingPeriod(n, BillingUnit.week);
+      case 'M':
+        return n % 12 == 0
+            ? BillingPeriod(n ~/ 12, BillingUnit.year)
+            : BillingPeriod(n, BillingUnit.month);
+      default:
+        return BillingPeriod(n, BillingUnit.year);
+    }
+  }
+
+  /// Duración aproximada en días (para comparar y prorratear precios).
+  double get days {
+    switch (unit) {
+      case BillingUnit.day:
+        return count.toDouble();
+      case BillingUnit.week:
+        return count * 7.0;
+      case BillingUnit.month:
+        return count * 365.25 / 12;
+      case BillingUnit.year:
+        return count * 365.25;
+    }
+  }
+
+  bool get isYearly => unit == BillingUnit.year && count == 1;
+
+  /// Título de la tarjeta: "Acceso Semanal", "Acceso Anual"...
+  String get accessTitle {
+    if (count == 1) {
+      switch (unit) {
+        case BillingUnit.day:
+          return 'Acceso Diario';
+        case BillingUnit.week:
+          return 'Acceso Semanal';
+        case BillingUnit.month:
+          return 'Acceso Mensual';
+        case BillingUnit.year:
+          return 'Acceso Anual';
+      }
+    }
+    if (unit == BillingUnit.month) {
+      if (count == 2) return 'Acceso Bimestral';
+      if (count == 3) return 'Acceso Trimestral';
+      if (count == 6) return 'Acceso Semestral';
+    }
+    return 'Acceso Premium';
+  }
+
+  /// Frase de cobro: "a la semana", "al mes", "cada 3 meses"...
+  String get perPhrase {
+    if (count == 1) {
+      switch (unit) {
+        case BillingUnit.day:
+          return 'al día';
+        case BillingUnit.week:
+          return 'a la semana';
+        case BillingUnit.month:
+          return 'al mes';
+        case BillingUnit.year:
+          return 'al año';
+      }
+    }
+    return 'cada $count $_pluralNoun';
+  }
+
+  /// Sufijo de precio: "/sem", "/mes", "/año", "/3 meses"...
+  String get unitSuffix {
+    if (count == 1) {
+      switch (unit) {
+        case BillingUnit.day:
+          return '/día';
+        case BillingUnit.week:
+          return '/sem';
+        case BillingUnit.month:
+          return '/mes';
+        case BillingUnit.year:
+          return '/año';
+      }
+    }
+    return '/$count $_pluralNoun';
+  }
+
+  /// Etiqueta estable para analytics (`plan_type`).
+  String get analyticsLabel {
+    if (count == 1) {
+      switch (unit) {
+        case BillingUnit.day:
+          return 'daily';
+        case BillingUnit.week:
+          return 'weekly';
+        case BillingUnit.month:
+          return 'monthly';
+        case BillingUnit.year:
+          return 'annual';
+      }
+    }
+    return '${count}_${unit.name}';
+  }
+
+  String get _pluralNoun {
+    switch (unit) {
+      case BillingUnit.day:
+        return 'días';
+      case BillingUnit.week:
+        return 'semanas';
+      case BillingUnit.month:
+        return 'meses';
+      case BillingUnit.year:
+        return 'años';
+    }
+  }
+}
+
 /// Helpers de precios y copys del paywall derivados de los datos reales del
-/// producto (RevenueCat / App Store). Así cualquier offering marcado como
-/// "Current" en RevenueCat se pinta correctamente sin tocar código.
+/// producto (RevenueCat / App Store). Así cualquier offering de RevenueCat se
+/// pinta correctamente sin tocar código.
 class PaywallPricing {
   PaywallPricing._();
+
+  /// Los dos planes que muestra el paywall, sacados de la oferta tal cual
+  /// esté montada en RevenueCat: se toman sus dos primeros paquetes de
+  /// suscripción (en el orden de RevenueCat) y se colocan como plan largo y
+  /// plan corto según su periodo. Con un solo paquete, solo hay plan largo.
+  static ({Package? long, Package? short}) selectPlans(Offering? offering) {
+    final plans = (offering?.availablePackages ?? const <Package>[])
+        .where((p) => BillingPeriod.of(p) != null)
+        .take(2)
+        .toList()
+      ..sort((a, b) =>
+          BillingPeriod.of(b)!.days.compareTo(BillingPeriod.of(a)!.days));
+    return (
+      long: plans.isNotEmpty ? plans[0] : null,
+      short: plans.length > 1 ? plans[1] : null,
+    );
+  }
 
   /// Días de prueba gratuita del paquete, o null si el producto no tiene
   /// trial gratuito (intro price con precio 0).
@@ -38,20 +219,28 @@ class PaywallPricing {
     }
   }
 
-  /// Equivalente mensual del plan anual (precio / 12), formateado.
-  static String? monthlyEquivalent(Package? annual) {
-    final product = annual?.storeProduct;
-    if (product == null || product.price <= 0) return null;
-    return formatPrice(product.price / 12, product.currencyCode);
+  /// Precio del plan largo prorrateado a un periodo más corto (p.ej. el
+  /// anual expresado por semana o por mes), formateado. Null si no se puede
+  /// calcular o si [per] no es más corto que el periodo del plan.
+  static String? equivalentPrice(Package? long, BillingPeriod? per) {
+    final product = long?.storeProduct;
+    final period = BillingPeriod.of(long);
+    if (product == null || period == null || per == null) return null;
+    if (product.price <= 0 || per.days >= period.days * 0.99) return null;
+    return formatPrice(
+        product.price * per.days / period.days, product.currencyCode);
   }
 
-  /// Porcentaje de ahorro del anual frente a 12 mensualidades. Null si no se
-  /// puede calcular o si no hay ahorro real.
-  static int? annualSavingsPercent(Package? monthly, Package? annual) {
-    final m = monthly?.storeProduct.price;
-    final a = annual?.storeProduct.price;
-    if (m == null || a == null || m <= 0 || a <= 0) return null;
-    final pct = ((1 - a / (m * 12)) * 100).round();
+  /// Porcentaje de ahorro del plan largo frente a pagar el corto durante el
+  /// mismo tiempo. Null si no se puede calcular o si no hay ahorro real.
+  static int? savingsPercent(Package? short, Package? long) {
+    final s = short?.storeProduct.price;
+    final l = long?.storeProduct.price;
+    final sp = BillingPeriod.of(short);
+    final lp = BillingPeriod.of(long);
+    if (s == null || l == null || sp == null || lp == null) return null;
+    if (s <= 0 || l <= 0 || lp.days <= sp.days) return null;
+    final pct = ((1 - l / (s * lp.days / sp.days)) * 100).round();
     return pct > 0 ? pct : null;
   }
 

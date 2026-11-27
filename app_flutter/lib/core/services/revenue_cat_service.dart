@@ -6,6 +6,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'meta_ads_service.dart';
+import 'remote_config_service.dart';
 
 class RevenueCatService {
   static const String _iosApiKey = 'appl_gZbgVJRKEBpZNBeYWpdisQiQjYw';
@@ -202,10 +203,8 @@ class RevenueCatService {
   Future<void> prewarmTrialEligibility() async {
     if (!isAvailable || _trialEligible != null) return;
     try {
-      final offerings = await getOfferings();
-      final current = offerings?.current;
-      final productIds = [current?.monthly, current?.annual]
-          .whereType<Package>()
+      final offering = paywallOffering(await getOfferings());
+      final productIds = (offering?.availablePackages ?? const <Package>[])
           .map((p) => p.storeProduct.identifier)
           .toList();
       if (productIds.isNotEmpty) {
@@ -222,6 +221,21 @@ class RevenueCatService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(trialEligibleCacheKey, value);
     } catch (_) {}
+  }
+
+  /// Oferta que debe pintar el paywall: la indicada en Remote Config
+  /// (`paywall_offering`) si existe y tiene paquetes; si no, la "Current".
+  /// Un identificador mal escrito nunca deja el paywall sin planes.
+  Offering? paywallOffering(Offerings? offerings) {
+    if (offerings == null) return null;
+    final id = RemoteConfigService().paywallOffering;
+    if (id.isNotEmpty) {
+      final selected = offerings.getOffering(id);
+      if (selected != null && selected.availablePackages.isNotEmpty) {
+        return selected;
+      }
+    }
+    return offerings.current;
   }
 
   Future<Offerings?> getOfferings() async {

@@ -22,11 +22,19 @@ class RemoteConfigService {
   /// pantalla de "3 días gratis" y lleva directo del plan preview al paywall.
   static const String hiddenStepsKey = 'onboarding_hidden_steps';
 
-  /// Plan preseleccionado en el paywall: `annual`, `monthly` o `auto`
-  /// (auto = el plan con trial si el usuario es elegible, si no el anual).
+  /// Identificador de la oferta (offering) de RevenueCat que pinta el
+  /// paywall. Vacío = la marcada como "Current" en RevenueCat. Permite probar
+  /// planes y precios nuevos (p.ej. una oferta con plan semanal) sin subir
+  /// build: se crea la oferta en RevenueCat y se pone aquí su identificador.
+  static const String paywallOfferingKey = 'paywall_offering';
+
+  /// Plan preseleccionado en el paywall: `long` (el de periodo más largo de
+  /// la oferta), `short` (el más corto) o `auto` (el plan con trial si el
+  /// usuario es elegible, si no el largo). Se aceptan `annual` y `monthly`
+  /// como sinónimos de `long` y `short`.
   static const String paywallDefaultPlanKey = 'paywall_default_plan';
 
-  /// Si true, la tarjeta del plan anual se muestra encima de la mensual.
+  /// Si true, la tarjeta del plan largo se muestra encima de la del corto.
   static const String paywallAnnualFirstKey = 'paywall_annual_first';
 
   FirebaseRemoteConfig? _rc;
@@ -44,6 +52,7 @@ class RemoteConfigService {
       ));
       await rc.setDefaults(const {
         hiddenStepsKey: '',
+        paywallOfferingKey: '',
         paywallDefaultPlanKey: 'auto',
         paywallAnnualFirstKey: true,
       });
@@ -99,13 +108,19 @@ class RemoteConfigService {
         .toSet();
   }
 
-  /// `annual`, `monthly` o `auto`. Cualquier otro valor se trata como `auto`.
+  /// Identificador de la oferta de RevenueCat a mostrar ('' = Current).
+  String get paywallOffering =>
+      (_rc?.getString(paywallOfferingKey) ?? '').trim();
+
+  /// `long`, `short` o `auto`. Cualquier otro valor se trata como `auto`.
   String get paywallDefaultPlan {
     final raw =
         (_rc?.getString(paywallDefaultPlanKey) ?? 'auto').trim().toLowerCase();
-    return (raw == 'annual' || raw == 'monthly') ? raw : 'auto';
+    if (raw == 'long' || raw == 'annual') return 'long';
+    if (raw == 'short' || raw == 'monthly') return 'short';
+    return 'auto';
   }
 
-  /// Si el plan anual va encima del mensual en el paywall (default true).
-  bool get paywallAnnualFirst => _rc?.getBool(paywallAnnualFirstKey) ?? true;
+  /// Si el plan largo va encima del corto en el paywall (default true).
+  bool get paywallLongFirst => _rc?.getBool(paywallAnnualFirstKey) ?? true;
 }

@@ -5,6 +5,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/analytics_service.dart';
 import '../../../../core/services/revenue_cat_service.dart';
+import '../utils/paywall_pricing.dart';
 
 // Estado de la suscripción
 class SubscriptionState {
@@ -133,7 +134,8 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
       // El recordatorio de trial se programa en PurchaseSuccessScreen (tras el
       // priming y solo si la compra inició un trial real), no aquí.
       if (!wasPremium) {
-        final planType = package.packageType == PackageType.annual ? 'annual' : 'monthly';
+        final planType =
+            BillingPeriod.of(package)?.analyticsLabel ?? 'other';
         AnalyticsService().logSubscriptionStarted(planType: planType);
         AnalyticsService().setUserProperties(isPremium: true);
       }
@@ -210,14 +212,11 @@ final offeringsProvider = Provider<Offerings?>((ref) {
   return ref.watch(subscriptionProvider).offerings;
 });
 
-// Provider para el paquete mensual
-final monthlyPackageProvider = Provider<Package?>((ref) {
+// Los dos planes (largo y corto) que pinta el paywall, tomados de la oferta
+// seleccionada por Remote Config o, en su defecto, de la "Current".
+final paywallPlansProvider =
+    Provider<({Package? long, Package? short})>((ref) {
   final offerings = ref.watch(offeringsProvider);
-  return offerings?.current?.monthly;
-});
-
-// Provider para el paquete anual
-final annualPackageProvider = Provider<Package?>((ref) {
-  final offerings = ref.watch(offeringsProvider);
-  return offerings?.current?.annual;
+  return PaywallPricing.selectPlans(
+      RevenueCatService.instance.paywallOffering(offerings));
 });

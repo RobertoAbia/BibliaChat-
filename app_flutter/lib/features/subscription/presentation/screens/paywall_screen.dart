@@ -31,13 +31,15 @@ class PaywallScreen extends ConsumerStatefulWidget {
   ConsumerState<PaywallScreen> createState() => _PaywallScreenState();
 }
 
-enum _Plan { annual, monthly }
+/// Los dos huecos del paywall: el plan de periodo más largo de la oferta y
+/// el más corto (anual/mensual, anual/semanal, mensual/semanal...).
+enum _Plan { long, short }
 
 class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   /// Cita de prueba social. Debe ser una reseña real de la App Store.
   static const String _socialProofQuote = 'Me ayuda a orar cada día';
 
-  _Plan _selected = _Plan.annual;
+  _Plan _selected = _Plan.long;
   bool _selectionInitialized = false;
   bool _canClose = false;
   bool _isEligibleForTrial = true; // optimista; se actualiza tras consultar RC
@@ -234,41 +236,41 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     if (!mounted) return;
     setState(() {
       _isEligibleForTrial = eligible;
-      // Sin trial, la mejor oferta es el anual (salvo que Remote Config fije
+      // Sin trial, la mejor oferta es el plan largo (salvo que Remote Config fije
       // un plan concreto).
       if (!eligible && RemoteConfigService().paywallDefaultPlan == 'auto') {
-        _selected = _Plan.annual;
+        _selected = _Plan.long;
       }
     });
   }
 
   /// Selección inicial. Remote Config `paywall_default_plan` manda si vale
-  /// `annual` o `monthly`; en `auto`: el plan con trial si el usuario es
-  /// elegible (anual preferido), si no el anual.
-  void _initSelection(Package? monthly, Package? annual) {
-    if (_selectionInitialized || (monthly == null && annual == null)) return;
+  /// `long` o `short`; en `auto`: el plan con trial si el usuario es
+  /// elegible (largo preferido), si no el largo.
+  void _initSelection(Package? short, Package? long) {
+    if (_selectionInitialized || (short == null && long == null)) return;
     _selectionInitialized = true;
     // Nunca seleccionar un plan cuyo paquete no cargó (offerings a medias):
     // dejaría la card "—" seleccionada y el CTA en bucle de reintento
     switch (RemoteConfigService().paywallDefaultPlan) {
-      case 'annual':
-        _selected = annual != null ? _Plan.annual : _Plan.monthly;
+      case 'long':
+        _selected = long != null ? _Plan.long : _Plan.short;
         return;
-      case 'monthly':
-        _selected = monthly != null ? _Plan.monthly : _Plan.annual;
+      case 'short':
+        _selected = short != null ? _Plan.short : _Plan.long;
         return;
     }
     if (_isEligibleForTrial) {
-      if (PaywallPricing.hasFreeTrial(annual)) {
-        _selected = _Plan.annual;
+      if (PaywallPricing.hasFreeTrial(long)) {
+        _selected = _Plan.long;
         return;
       }
-      if (PaywallPricing.hasFreeTrial(monthly)) {
-        _selected = _Plan.monthly;
+      if (PaywallPricing.hasFreeTrial(short)) {
+        _selected = _Plan.short;
         return;
       }
     }
-    _selected = annual != null ? _Plan.annual : _Plan.monthly;
+    _selected = long != null ? _Plan.long : _Plan.short;
   }
 
   @override
@@ -289,8 +291,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     });
 
     final subscriptionState = ref.watch(subscriptionProvider);
-    final monthlyPackage = ref.watch(monthlyPackageProvider);
-    final annualPackage = ref.watch(annualPackageProvider);
+    final plans = ref.watch(paywallPlansProvider);
+    final shortPackage = plans.short;
+    final longPackage = plans.long;
+    final shortPeriod = BillingPeriod.of(shortPackage);
+    final longPeriod = BillingPeriod.of(longPackage);
     final profile = ref.watch(currentUserProfileProvider).valueOrNull;
 
     // Sin paquetes cargados NO se pintan precios inventados (los mocks
@@ -298,16 +303,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     // pantalla de carga, y tras el timeout error + reintento con válvula de
     // escape incluso en modo gate (si no, con RevenueCat caído o sin API key
     // —Android hoy— la app quedaba bloqueada para siempre).
-    if (monthlyPackage == null && annualPackage == null) {
+    if (shortPackage == null && longPackage == null) {
       return _buildPlansLoadingScaffold(context);
     }
 
-    final monthlyPrice = monthlyPackage?.storeProduct.priceString ?? '—';
-    final annualPrice = annualPackage?.storeProduct.priceString ?? '—';
+    final shortPrice = shortPackage?.storeProduct.priceString ?? '—';
+    final longPrice = longPackage?.storeProduct.priceString ?? '—';
     final isPurchasing = subscriptionState.isPurchasing;
 
     // Resolver elegibilidad de trial cuando los paquetes estén cargados.
-    if ((monthlyPackage != null || annualPackage != null) &&
+    if ((shortPackage != null || longPackage != null) &&
         !_eligibilityChecked) {
       _eligibilityChecked = true;
       final cached = RevenueCatService.instance.trialEligible;
@@ -320,7 +325,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       // una suscripción ya expirada dejaría caché true y Apple cobraría al
       // instante pese al copy "3 días gratis". Con caché, el cambio solo se
       // pinta si el valor real difiere.
-      final ids = [monthlyPackage, annualPackage]
+      final ids = [shortPackage, longPackage]
           .whereType<Package>()
           .map((p) => p.storeProduct.identifier)
           .toList();
@@ -328,31 +333,38 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         _checkEligibility(ids);
       });
     }
-    _initSelection(monthlyPackage, annualPackage);
+    _initSelection(shortPackage, longPackage);
 
     // Trial por plan (dato real del producto × elegibilidad del usuario).
-    final annualTrialDays = _isEligibleForTrial
-        ? PaywallPricing.freeTrialDays(annualPackage)
+    final longTrialDays = _isEligibleForTrial
+        ? PaywallPricing.freeTrialDays(longPackage)
         : null;
-    final monthlyTrialDays = _isEligibleForTrial
-        ? PaywallPricing.freeTrialDays(monthlyPackage)
+    final shortTrialDays = _isEligibleForTrial
+        ? PaywallPricing.freeTrialDays(shortPackage)
         : null;
     final selectedTrialDays =
-        _selected == _Plan.annual ? annualTrialDays : monthlyTrialDays;
+        _selected == _Plan.long ? longTrialDays : shortTrialDays;
     final selectedPrice =
-        _selected == _Plan.annual ? annualPrice : monthlyPrice;
-    final selectedPeriod = _selected == _Plan.annual ? 'año' : 'mes';
+        _selected == _Plan.long ? longPrice : shortPrice;
+    final selectedSuffix =
+        (_selected == _Plan.long ? longPeriod : shortPeriod)?.unitSuffix ?? '';
     final showTrialCopy = selectedTrialDays != null;
 
-    // El toggle "probar gratis" solo tiene sentido si exactamente uno de los
-    // dos planes tiene trial.
-    final _Plan? trialPlan = (annualTrialDays != null) != (monthlyTrialDays != null)
-        ? (annualTrialDays != null ? _Plan.annual : _Plan.monthly)
+    // El toggle "probar gratis" solo tiene sentido si hay dos planes y
+    // exactamente uno de ellos tiene trial.
+    final _Plan? trialPlan = (shortPackage != null && longPackage != null) &&
+            (longTrialDays != null) != (shortTrialDays != null)
+        ? (longTrialDays != null ? _Plan.long : _Plan.short)
         : null;
 
-    final savingsPct =
-        PaywallPricing.annualSavingsPercent(monthlyPackage, annualPackage);
-    final monthlyEquivalent = PaywallPricing.monthlyEquivalent(annualPackage);
+    final savingsPct = PaywallPricing.savingsPercent(shortPackage, longPackage);
+    // El plan largo se expresa en el periodo del corto (anual frente a semanal
+    // → "/sem") para que las dos tarjetas sean comparables; sin plan corto, un
+    // anual se expresa al mes.
+    final equivalentPeriod = shortPeriod ??
+        ((longPeriod?.isYearly ?? false) ? BillingPeriod.month : null);
+    final longEquivalent =
+        PaywallPricing.equivalentPrice(longPackage, equivalentPeriod);
 
     return Scaffold(
       body: Container(
@@ -456,34 +468,46 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           : const SizedBox(width: double.infinity),
                     ),
 
-                    // Tarjetas de planes. Orden según Remote Config
-                    // `paywall_annual_first` (default: anual arriba).
+                    // Tarjetas de planes: una por paquete de la oferta, con
+                    // los textos derivados del periodo real del producto.
+                    // Orden según Remote Config `paywall_annual_first`
+                    // (default: plan largo arriba).
                     ..._orderCards(
-                      annualFirst: RemoteConfigService().paywallAnnualFirst,
-                      annual: _buildPlanCard(
-                        plan: _Plan.annual,
-                        title: annualTrialDays != null
-                            ? 'Prueba gratuita de $annualTrialDays días'
-                            : 'Acceso Anual',
-                        subtitle: annualTrialDays != null
-                            ? 'Después, $annualPrice al año · Sin cobros ahora'
-                            : 'Suscribiéndote por $annualPrice al año',
-                        priceValue: monthlyEquivalent ?? annualPrice,
-                        priceUnit: monthlyEquivalent != null ? '/mes' : '/año',
-                        badge:
-                            savingsPct != null ? 'AHORRA $savingsPct%' : null,
-                      ),
-                      monthly: _buildPlanCard(
-                        plan: _Plan.monthly,
-                        title: monthlyTrialDays != null
-                            ? 'Prueba gratuita de $monthlyTrialDays días'
-                            : 'Acceso Mensual',
-                        subtitle: monthlyTrialDays != null
-                            ? 'Después, $monthlyPrice al mes · Sin cobros ahora'
-                            : null,
-                        priceValue: monthlyPrice,
-                        priceUnit: '/mes',
-                      ),
+                      longFirst: RemoteConfigService().paywallLongFirst,
+                      long: longPackage == null
+                          ? null
+                          : _buildPlanCard(
+                              plan: _Plan.long,
+                              title: longTrialDays != null
+                                  ? 'Prueba gratuita de $longTrialDays días'
+                                  : longPeriod?.accessTitle ?? 'Acceso Premium',
+                              subtitle: longTrialDays != null
+                                  ? 'Después, $longPrice ${longPeriod?.perPhrase ?? ''} · Sin cobros ahora'
+                                  : 'Suscribiéndote por $longPrice ${longPeriod?.perPhrase ?? ''}',
+                              priceValue: longEquivalent ?? longPrice,
+                              priceUnit: (longEquivalent != null
+                                          ? equivalentPeriod
+                                          : longPeriod)
+                                      ?.unitSuffix ??
+                                  '',
+                              badge: savingsPct != null
+                                  ? 'AHORRA $savingsPct%'
+                                  : null,
+                            ),
+                      short: shortPackage == null
+                          ? null
+                          : _buildPlanCard(
+                              plan: _Plan.short,
+                              title: shortTrialDays != null
+                                  ? 'Prueba gratuita de $shortTrialDays días'
+                                  : shortPeriod?.accessTitle ??
+                                      'Acceso Premium',
+                              subtitle: shortTrialDays != null
+                                  ? 'Después, $shortPrice ${shortPeriod?.perPhrase ?? ''} · Sin cobros ahora'
+                                  : null,
+                              priceValue: shortPrice,
+                              priceUnit: shortPeriod?.unitSuffix ?? '',
+                            ),
                     ),
 
                     const SizedBox(height: 14),
@@ -503,7 +527,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                         Flexible(
                           child: Text(
                             showTrialCopy
-                                ? 'Hoy no pagas nada. Después, $selectedPrice/$selectedPeriod. Cancela cuando quieras.'
+                                ? 'Hoy no pagas nada. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
                                 : 'Cancela en cualquier momento, sin compromiso.',
                             style: const TextStyle(
                               fontSize: 12,
@@ -556,8 +580,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                               ),
                               child: ElevatedButton(
                                 onPressed: () => _handleCTA(
-                                  monthlyPackage,
-                                  annualPackage,
+                                  shortPackage,
+                                  longPackage,
                                   isTrialStart: showTrialCopy,
                                 ),
                                 style: ElevatedButton.styleFrom(
@@ -727,14 +751,20 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     ];
   }
 
+  /// Ordena las tarjetas presentes (una oferta puede traer un solo plan).
   List<Widget> _orderCards({
-    required bool annualFirst,
-    required Widget annual,
-    required Widget monthly,
+    required bool longFirst,
+    required Widget? long,
+    required Widget? short,
   }) {
-    final first = annualFirst ? annual : monthly;
-    final second = annualFirst ? monthly : annual;
-    return [first, const SizedBox(height: 10), second];
+    final cards =
+        (longFirst ? [long, short] : [short, long]).whereType<Widget>();
+    return [
+      for (final (i, card) in cards.indexed) ...[
+        if (i > 0) const SizedBox(height: 10),
+        card,
+      ],
+    ];
   }
 
   Widget _buildSocialProof() {
@@ -805,7 +835,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   /// Toggle "probar gratis": ON selecciona el plan con trial, OFF el otro.
   Widget _buildTrialToggle(_Plan trialPlan) {
     final trialOn = _selected == trialPlan;
-    final otherPlan = trialPlan == _Plan.annual ? _Plan.monthly : _Plan.annual;
+    final otherPlan = trialPlan == _Plan.long ? _Plan.short : _Plan.long;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
@@ -950,12 +980,12 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   }
 
   void _handleCTA(
-    Package? monthlyPackage,
-    Package? annualPackage, {
+    Package? shortPackage,
+    Package? longPackage, {
     required bool isTrialStart,
   }) {
     final package =
-        _selected == _Plan.annual ? annualPackage : monthlyPackage;
+        _selected == _Plan.long ? longPackage : shortPackage;
     if (package != null) {
       _handlePurchase(package, isTrialStart: isTrialStart);
       return;
