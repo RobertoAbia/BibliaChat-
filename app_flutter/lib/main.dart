@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/services/remote_config_service.dart';
+import 'core/services/revenue_cat_service.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -88,5 +89,7 @@ Future<void> _initCoreServices() async {
             authFlowType: AuthFlowType.pkce,
           ),
         )),
+    // Interruptores del modo de pruebas (no-op fuera de TestFlight/debug).
+    RevenueCatService.instance.loadQaOverrides(),
   ]);
 }

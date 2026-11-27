@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -157,9 +158,52 @@ class RevenueCatService {
   /// Días de prueba gratuita que ESTE usuario puede obtener hoy: combina lo
   /// que ofrece la oferta con su elegibilidad. null = aún no se sabe.
   int? get availableTrialDays {
-    if (_trialEligible == false || _offerTrialDays == 0) return 0;
-    if (_trialEligible == true) return _offerTrialDays;
+    if (trialEligible == false || _offerTrialDays == 0) return 0;
+    if (trialEligible == true) return _offerTrialDays;
     return null;
+  }
+
+  // ---------------------------------------------------------------------
+  // Modo de pruebas (solo builds de TestFlight / debug)
+  // ---------------------------------------------------------------------
+  // En TestFlight la elegibilidad de trial va atada al Apple ID real del
+  // tester y no se puede reiniciar: quien ya lo consumió no puede volver a
+  // ver el recorrido "con trial", que es el de casi todos los usuarios
+  // nuevos. Este interruptor hace que la app PINTE ese recorrido. No cambia
+  // lo que cobra Apple, y en una instalación de la App Store no existe.
+
+  static const String _qaForceTrialKey = 'qa_force_trial';
+  bool _qaForceTrial = false;
+
+  static Future<bool> _isTestBuild() async {
+    if (kDebugMode) return true;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return info.installerStore == 'com.apple.testflight';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Recupera el interruptor guardado. No-op fuera de TestFlight/debug.
+  Future<void> loadQaOverrides() async {
+    if (!await _isTestBuild()) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _qaForceTrial = prefs.getBool(_qaForceTrialKey) ?? false;
+    } catch (_) {}
+  }
+
+  /// Alterna "simular trial disponible". Devuelve el nuevo estado, o null si
+  /// este build no es de pruebas (y entonces no hace nada).
+  Future<bool?> toggleQaForceTrial() async {
+    if (!await _isTestBuild()) return null;
+    _qaForceTrial = !_qaForceTrial;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_qaForceTrialKey, _qaForceTrial);
+    } catch (_) {}
+    return _qaForceTrial;
   }
 
   /// Días de prueba gratuita de un paquete, o null si no tiene trial gratuito
@@ -184,7 +228,7 @@ class RevenueCatService {
 
   /// Valor cacheado de elegibilidad de trial (null si aún no se ha comprobado).
   /// Permite que el paywall lo lea de forma síncrona en el primer frame.
-  bool? get trialEligible => _trialEligible;
+  bool? get trialEligible => _qaForceTrial ? true : _trialEligible;
 
   /// Inyecta un valor persistido (desde SharedPreferences) si aún no se conoce
   /// en esta sesión. Lo usa el splash para el paywall-puerta en cold start.
@@ -203,6 +247,7 @@ class RevenueCatService {
   ///   hoja de pago de Apple siempre muestra las condiciones reales antes de
   ///   confirmar, así que no se cobra nada que el usuario no haya visto.
   Future<bool> isEligibleForTrial(List<String> productIds) async {
+    if (_qaForceTrial) return true;
     if (!isAvailable || productIds.isEmpty) return _trialEligible ?? true;
     try {
       final result =

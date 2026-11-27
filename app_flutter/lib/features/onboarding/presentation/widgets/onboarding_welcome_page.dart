@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/att_service.dart';
+import '../../../../core/services/revenue_cat_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/glass_container.dart';
 
@@ -336,6 +337,20 @@ class _OnboardingWelcomePageState extends State<OnboardingWelcomePage>
     );
   }
 
+  Future<void> _toggleQaForceTrial() async {
+    final enabled = await RevenueCatService.instance.toggleQaForceTrial();
+    if (enabled == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(enabled
+            ? 'Modo pruebas: simulando trial disponible'
+            : 'Modo pruebas desactivado'),
+        backgroundColor: const Color(0xFF1A2740),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Widget _buildLogo() {
     return Stack(
       alignment: Alignment.center,
@@ -356,14 +371,18 @@ class _OnboardingWelcomePageState extends State<OnboardingWelcomePage>
           ),
         ),
 
-        // Logo image
-        ClipRRect(
-          borderRadius: BorderRadius.circular(35),
-          child: Image.asset(
-            'assets/images/splash_logo.png',
-            width: 150,
-            height: 150,
-            fit: BoxFit.contain,
+        // Logo image. Pulsación larga = interruptor del modo de pruebas
+        // (simular trial disponible); solo actúa en builds de TestFlight.
+        GestureDetector(
+          onLongPress: _toggleQaForceTrial,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(35),
+            child: Image.asset(
+              'assets/images/splash_logo.png',
+              width: 150,
+              height: 150,
+              fit: BoxFit.contain,
+            ),
           ),
         ),
       ],
