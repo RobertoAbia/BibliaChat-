@@ -469,37 +469,6 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
                     const SizedBox(height: 14),
 
-                    // Microcopy JUSTO encima del botón
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (showTrialCopy) ...[
-                          const Icon(
-                            Icons.check_circle,
-                            size: 16,
-                            color: AppTheme.primaryColor,
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        Flexible(
-                          child: Text(
-                            showTrialCopy
-                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
-                                : selectedIntro != null
-                                    ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
-                                    : 'Cancela en cualquier momento, sin compromiso.',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 12),
-
                     // Error
                     if (subscriptionState.error != null) ...[
                       Text(
@@ -573,6 +542,37 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                 ),
                               ),
                             ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // Microcopy bajo el botón: condiciones del plan seleccionado
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (showTrialCopy) ...[
+                          const Icon(
+                            Icons.check_circle,
+                            size: 16,
+                            color: AppTheme.primaryColor,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            showTrialCopy
+                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
+                                : selectedIntro != null
+                                    ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
+                                    : 'Cancela en cualquier momento, sin compromiso.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
                     ),
 
                     const SizedBox(height: 12),
