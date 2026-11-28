@@ -9,6 +9,7 @@ import '../../../../core/services/revenue_cat_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../providers/subscription_provider.dart';
+import '../utils/paywall_pricing.dart';
 
 /// Pantalla "trial preview" antes del paywall: título personalizado
 /// (nombre + N días gratis + objetivo del onboarding) + timeline del trial +
@@ -109,6 +110,7 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
         ? '${name.trim()}, así funciona tu '
         : 'Así funciona tu ';
     final daysLabel = trialDays == 1 ? '1 día' : '$trialDays días';
+    final objective = PaywallPricing.objectivePhrase(profile?.motive);
     // Día en que llega el aviso de fin de prueba (el de la compra es el 1).
     final reminderDay =
         NotificationService.trialReminderDelayDays(trialDays) + 1;
@@ -137,7 +139,7 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
                           children: [
                             TextSpan(text: titleStart),
                             TextSpan(
-                              text: 'prueba de $daysLabel',
+                              text: 'prueba de $daysLabel gratis',
                               style:
                                   const TextStyle(color: AppTheme.primaryColor),
                             ),
@@ -152,7 +154,20 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 44),
+                      const SizedBox(height: 12),
+
+                      // Objetivo que el usuario eligió en el onboarding
+                      Text(
+                        '$daysLabel para $objective, sin compromiso.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: AppTheme.textSecondary,
+                          height: 1.35,
+                        ),
+                      ),
+
+                      const SizedBox(height: 36),
 
                       // Timeline del trial
                       _buildTimelineItem(
