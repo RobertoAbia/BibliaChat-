@@ -556,14 +556,12 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                       child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        if (showTrialCopy) ...[
-                          const Icon(
-                            Icons.check_circle,
-                            size: 16,
-                            color: AppTheme.primaryColor,
-                          ),
-                          const SizedBox(width: 6),
-                        ],
+                        const Icon(
+                          Icons.check_circle,
+                          size: 16,
+                          color: AppTheme.primaryColor,
+                        ),
+                        const SizedBox(width: 6),
                         Flexible(
                           child: Text(
                             showTrialCopy
