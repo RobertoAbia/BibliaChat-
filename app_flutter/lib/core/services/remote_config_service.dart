@@ -18,9 +18,12 @@ class RemoteConfigService {
   ///  - Texto plano separado por coma: `age,gender,reminder`
   ///  - JSON array: `["age","gender","reminder"]`
   /// Vacío = no se oculta nada (default).
-  /// Además de los pasos del onboarding admite `pre_paywall`, que salta la
-  /// pantalla de "3 días gratis" y lleva directo del plan preview al paywall.
   static const String hiddenStepsKey = 'onboarding_hidden_steps';
+
+  /// Si true, antes del paywall se muestra la pantalla aparte que explica
+  /// la prueba gratuita. Por defecto false: el paywall ya lleva ese
+  /// calendario cuando el plan seleccionado tiene prueba.
+  static const String prePaywallEnabledKey = 'pre_paywall_enabled';
 
   /// Identificador de la oferta (offering) de RevenueCat que pinta el
   /// paywall. Vacío = la marcada como "Current" en RevenueCat. Permite probar
@@ -52,6 +55,7 @@ class RemoteConfigService {
       ));
       await rc.setDefaults(const {
         hiddenStepsKey: '',
+        prePaywallEnabledKey: false,
         paywallOfferingKey: '',
         paywallDefaultPlanKey: 'auto',
         paywallAnnualFirstKey: true,
@@ -107,6 +111,9 @@ class RemoteConfigService {
         .where((s) => s.isNotEmpty)
         .toSet();
   }
+
+  /// Si se muestra la pantalla previa al paywall (default false).
+  bool get prePaywallEnabled => _rc?.getBool(prePaywallEnabledKey) ?? false;
 
   /// Identificador de la oferta de RevenueCat a mostrar ('' = Current).
   String get paywallOffering =>

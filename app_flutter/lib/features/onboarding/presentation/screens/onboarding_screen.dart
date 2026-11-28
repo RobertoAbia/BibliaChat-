@@ -166,13 +166,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           }
         }());
       }
-      // Pantalla de "3 días gratis" antes del paywall, salvo que se oculte
-      // por Remote Config (`pre_paywall` en onboarding_hidden_steps).
-      final skipPrePaywall =
-          RemoteConfigService().hiddenOnboardingSteps.contains('pre_paywall');
-      context.go(skipPrePaywall
-          ? '${RouteConstants.paywall}?gate=true'
-          : RouteConstants.prePaywall);
+      // Directo al paywall, que ya explica la prueba gratuita cuando el
+      // plan seleccionado la tiene. La pantalla previa aparte solo se muestra
+      // si se activa por Remote Config (`pre_paywall_enabled`).
+      context.go(RemoteConfigService().prePaywallEnabled
+          ? RouteConstants.prePaywall
+          : '${RouteConstants.paywall}?gate=true');
     } else if (mounted) {
       // Mostrar error
       final state = ref.read(onboardingProvider);

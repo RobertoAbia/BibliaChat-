@@ -15,6 +15,7 @@ import '../../../legal/presentation/screens/terms_conditions_screen.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../utils/paywall_pricing.dart';
+import '../widgets/trial_timeline.dart';
 
 class PaywallScreen extends ConsumerStatefulWidget {
   /// Si true, el paywall actúa de puerta (hard paywall): sin botón de cerrar.
@@ -358,13 +359,6 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         _isEligibleForTrial ? PaywallPricing.paidIntroText(shortPackage) : null;
     final selectedIntro = _selected == _Plan.long ? longIntro : shortIntro;
 
-    // El toggle "probar gratis" solo tiene sentido si hay dos planes y
-    // exactamente uno de ellos tiene trial.
-    final _Plan? trialPlan = (shortPackage != null && longPackage != null) &&
-            (longTrialDays != null) != (shortTrialDays != null)
-        ? (longTrialDays != null ? _Plan.long : _Plan.short)
-        : null;
-
     final savingsPct = PaywallPricing.savingsPercent(shortPackage, longPackage);
     // El plan largo se expresa en el periodo del corto (anual frente a semanal
     // → "/sem") para que las dos tarjetas sean comparables; sin plan corto, un
@@ -399,43 +393,14 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           children: [
                             const SizedBox(height: 24),
 
-                            // Logo centrado
-                            Center(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(16),
-                                child: Image.asset(
-                                  'assets/images/splash_logo.png',
-                                  width: 80,
-                                  height: 80,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 28),
-
-                            // Título personalizado con nombre + motivo
-                            ..._buildTitle(profile?.name, profile?.motive),
-
-                            const SizedBox(height: 28),
-
-                            // Features enriquecidas
-                            _buildFeatureItem(
-                              Icons.chat_bubble_outline_rounded,
-                              'Chat ilimitado con IA',
-                              'Habla de tu fe siempre que lo necesites',
-                            ),
-                            const SizedBox(height: 18),
-                            _buildFeatureItem(
-                              Icons.menu_book_rounded,
-                              'Planes de estudio personalizados',
-                              'Crece a tu ritmo, paso a paso',
-                            ),
-                            const SizedBox(height: 18),
-                            _buildFeatureItem(
-                              Icons.wb_sunny_rounded,
-                              'Reflexiones y devocionales diarios',
-                              'Tu momento de paz cada mañana',
-                            ),
+                            // La cabecera acompaña al plan seleccionado: con
+                            // prueba gratuita explica cómo funciona la prueba;
+                            // sin ella, qué incluye la suscripción.
+                            ...(selectedTrialDays != null
+                                ? _buildTrialIntro(profile?.name,
+                                    profile?.motive, selectedTrialDays)
+                                : _buildPlanIntro(
+                                    profile?.name, profile?.motive)),
 
                             const SizedBox(height: 16),
                           ],
@@ -460,25 +425,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     _buildSocialProof(),
                     const SizedBox(height: 12),
 
-                    // Toggle trial — solo si hay un plan con trial. Colapso
-                    // suave para que no "parpadee" cuando RC confirma que no
-                    // es elegible.
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeOut,
-                      child: trialPlan != null
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildTrialToggle(trialPlan),
-                                const SizedBox(height: 12),
-                              ],
-                            )
-                          : const SizedBox(width: double.infinity),
-                    ),
-
                     // Tarjetas de planes: una por paquete de la oferta, con
-                    // los textos derivados del periodo real del producto.
+                    // los textos derivados del periodo real del producto. La
+                    // prueba gratuita es una etiqueta sobre la tarjeta que la
+                    // tiene; el título siempre dice qué plan es.
                     // Orden según Remote Config `paywall_annual_first`
                     // (default: plan largo arriba).
                     ..._orderCards(
@@ -487,14 +437,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           ? null
                           : _buildPlanCard(
                               plan: _Plan.long,
-                              title: longTrialDays != null
-                                  ? 'Prueba gratuita de $longTrialDays días'
-                                  : longPeriod?.accessTitle ?? 'Acceso Premium',
-                              subtitle: longTrialDays != null
-                                  ? 'Después, $longPrice ${longPeriod?.perPhrase ?? ''} · Sin cobros ahora'
-                                  : longIntro != null
-                                      ? '$longIntro · Después, $longPrice ${longPeriod?.perPhrase ?? ''}'
-                                      : 'Suscribiéndote por $longPrice ${longPeriod?.perPhrase ?? ''}',
+                              title: longPeriod?.accessTitle ?? 'Acceso Premium',
+                              subtitle: longIntro != null
+                                  ? '$longIntro · Después, $longPrice${longPeriod?.unitSuffix ?? ''}'
+                                  : '$longPrice${longPeriod?.unitSuffix ?? ''}',
                               priceValue: longEquivalent ?? longPrice,
                               priceUnit: (longEquivalent != null
                                           ? equivalentPeriod
@@ -504,22 +450,20 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                               badge: savingsPct != null
                                   ? 'AHORRA $savingsPct%'
                                   : null,
+                              chip: _trialChip(longTrialDays),
                             ),
                       short: shortPackage == null
                           ? null
                           : _buildPlanCard(
                               plan: _Plan.short,
-                              title: shortTrialDays != null
-                                  ? 'Prueba gratuita de $shortTrialDays días'
-                                  : shortPeriod?.accessTitle ??
-                                      'Acceso Premium',
-                              subtitle: shortTrialDays != null
-                                  ? 'Después, $shortPrice ${shortPeriod?.perPhrase ?? ''} · Sin cobros ahora'
-                                  : shortIntro != null
-                                      ? '$shortIntro · Después, $shortPrice ${shortPeriod?.perPhrase ?? ''}'
-                                      : null,
+                              title:
+                                  shortPeriod?.accessTitle ?? 'Acceso Premium',
+                              subtitle: shortIntro != null
+                                  ? '$shortIntro · Después, $shortPrice${shortPeriod?.unitSuffix ?? ''}'
+                                  : null,
                               priceValue: shortPrice,
                               priceUnit: shortPeriod?.unitSuffix ?? '',
+                              chip: _trialChip(shortTrialDays),
                             ),
                     ),
 
@@ -540,7 +484,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                         Flexible(
                           child: Text(
                             showTrialCopy
-                                ? 'Hoy no pagas nada. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
+                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
                                 : selectedIntro != null
                                     ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
                                     : 'Cancela en cualquier momento, sin compromiso.',
@@ -614,7 +558,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                   children: [
                                     Text(
                                       showTrialCopy
-                                          ? 'Empezar $selectedTrialDays días gratis'
+                                          ? 'Empezar gratis'
                                           : 'Comenzar ahora',
                                       style: const TextStyle(
                                         fontSize: 17,
@@ -633,9 +577,12 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
                     const SizedBox(height: 12),
 
-                    // Footer: Términos · Privacidad · Restaurar
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    // Footer: Términos · Privacidad · Restaurar. FittedBox:
+                    // en pantallas estrechas encoge en vez de desbordarse.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         GestureDetector(
                           onTap: () => Navigator.of(context).push(
@@ -684,6 +631,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           ),
                         ),
                       ],
+                    ),
                     ),
 
                     const SizedBox(height: 12),
@@ -735,6 +683,86 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         ),
       ),
     );
+  }
+
+  /// Etiqueta de la tarjeta con prueba gratuita ("3 DÍAS GRATIS").
+  static String? _trialChip(int? trialDays) {
+    if (trialDays == null) return null;
+    return trialDays == 1 ? '1 DÍA GRATIS' : '$trialDays DÍAS GRATIS';
+  }
+
+  /// Cabecera cuando el plan seleccionado tiene prueba gratuita: explica en
+  /// orden qué pasa hoy, cuándo se avisa y cuándo termina.
+  List<Widget> _buildTrialIntro(String? name, String? motive, int trialDays) {
+    final daysLabel = trialDays == 1 ? '1 día' : '$trialDays días';
+    final cleanName = name?.trim();
+    final titleStart = (cleanName != null && cleanName.isNotEmpty)
+        ? '$cleanName, así funciona tu '
+        : 'Así funciona tu ';
+    return [
+      SizedBox(
+        width: double.infinity,
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: titleStart),
+              TextSpan(
+                text: 'prueba de $daysLabel gratis',
+                style: const TextStyle(color: AppTheme.primaryColor),
+              ),
+            ],
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.textPrimary,
+            height: 1.2,
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      SizedBox(
+        width: double.infinity,
+        child: Text(
+          '$daysLabel para ${PaywallPricing.objectivePhrase(motive)}, sin compromiso.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 15,
+            color: AppTheme.textSecondary,
+            height: 1.3,
+          ),
+        ),
+      ),
+      const SizedBox(height: 28),
+      TrialTimeline(trialDays: trialDays),
+    ];
+  }
+
+  /// Cabecera cuando el plan seleccionado no tiene prueba gratuita: título
+  /// personalizado + lo que incluye la suscripción.
+  List<Widget> _buildPlanIntro(String? name, String? motive) {
+    return [
+      ..._buildTitle(name, motive),
+      const SizedBox(height: 28),
+      _buildFeatureItem(
+        Icons.chat_bubble_outline_rounded,
+        'Chat ilimitado con IA',
+        'Habla de tu fe siempre que lo necesites',
+      ),
+      const SizedBox(height: 18),
+      _buildFeatureItem(
+        Icons.menu_book_rounded,
+        'Planes de estudio personalizados',
+        'Crece a tu ritmo, paso a paso',
+      ),
+      const SizedBox(height: 18),
+      _buildFeatureItem(
+        Icons.wb_sunny_rounded,
+        'Reflexiones y devocionales diarios',
+        'Tu momento de paz cada mañana',
+      ),
+    ];
   }
 
   /// Título personalizado: "{Nombre}, tu plan de fe está listo" + objetivo.
@@ -847,48 +875,6 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     );
   }
 
-  /// Toggle "probar gratis": ON selecciona el plan con trial, OFF el otro.
-  Widget _buildTrialToggle(_Plan trialPlan) {
-    final trialOn = _selected == trialPlan;
-    final otherPlan = trialPlan == _Plan.long ? _Plan.short : _Plan.long;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppTheme.textPrimary.withOpacity(0.12),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              'Quiero probar la aplicación gratis',
-              style: TextStyle(
-                fontSize: 15,
-                color: trialOn ? AppTheme.textPrimary : AppTheme.textSecondary,
-              ),
-            ),
-          ),
-          Transform.scale(
-            scale: 0.85,
-            child: Switch(
-              value: trialOn,
-              onChanged: (value) => setState(
-                () => _selected = value ? trialPlan : otherPlan,
-              ),
-              activeColor: Colors.white,
-              activeTrackColor: AppTheme.primaryColor,
-              inactiveThumbColor: Colors.white.withOpacity(0.7),
-              inactiveTrackColor: AppTheme.textPrimary.withOpacity(0.12),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildPlanCard({
     required _Plan plan,
     required String title,
@@ -896,10 +882,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     required String priceValue,
     String priceUnit = '/mes',
     String? badge,
+    String? chip,
   }) {
     final isSelected = _selected == plan;
 
-    return GestureDetector(
+    final card = GestureDetector(
       onTap: () => setState(() => _selected = plan),
       child: Container(
         width: double.infinity,
@@ -991,6 +978,34 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           ],
         ),
       ),
+    );
+    if (chip == null) return card;
+    // Etiqueta montada sobre el borde superior derecho de la tarjeta.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        card,
+        Positioned(
+          top: -11,
+          right: 14,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: AppTheme.goldGradient,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              chip,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
