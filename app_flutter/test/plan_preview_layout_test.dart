@@ -4,11 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Renderiza el plan preview en un iPhone SE (320x568 pt) con la letra del
 /// sistema ampliada: cualquier desbordamiento de layout hace fallar el test.
-Future<void> _pump(
-  WidgetTester tester, {
-  required bool trialAvailable,
-  required bool isLoading,
-}) async {
+Future<void> _pump(WidgetTester tester, {required bool isLoading}) async {
   tester.view.physicalSize = const Size(320, 568);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -24,7 +20,6 @@ Future<void> _pump(
           body: OnboardingPlanPreviewPage(
             motive: 'difficult_moment',
             motiveDetail: 'family_issues',
-            trialAvailable: trialAvailable,
             isLoading: isLoading,
             onStart: () {},
           ),
@@ -35,26 +30,17 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('con trial disponible el botón dice "Comenzar gratis"',
-      (tester) async {
-    await _pump(tester, trialAvailable: true, isLoading: false);
-    expect(find.text('Comenzar gratis'), findsOneWidget);
-    expect(find.text('Comenzar mi viaje'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('sin trial el botón no promete nada gratis', (tester) async {
-    await _pump(tester, trialAvailable: false, isLoading: false);
-    expect(find.text('Comenzar mi viaje'), findsOneWidget);
-    expect(find.text('Comenzar gratis'), findsNothing);
+  testWidgets('cabe en una pantalla pequeña con letra grande', (tester) async {
+    await _pump(tester, isLoading: false);
+    expect(find.text('Comenzar'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('mientras guarda muestra carga y no admite más pulsaciones',
       (tester) async {
-    await _pump(tester, trialAvailable: true, isLoading: true);
+    await _pump(tester, isLoading: true);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('Comenzar gratis'), findsNothing);
+    expect(find.text('Comenzar'), findsNothing);
     final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
     expect(button.onPressed, isNull);
     expect(tester.takeException(), isNull);

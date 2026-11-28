@@ -155,14 +155,6 @@ class RevenueCatService {
   int? _offerTrialDays;
   int? get offerTrialDays => _offerTrialDays;
 
-  /// Días de prueba gratuita que ESTE usuario puede obtener hoy: combina lo
-  /// que ofrece la oferta con su elegibilidad. null = aún no se sabe.
-  int? get availableTrialDays {
-    if (trialEligible == false || _offerTrialDays == 0) return 0;
-    if (trialEligible == true) return _offerTrialDays;
-    return null;
-  }
-
   // ---------------------------------------------------------------------
   // Modo de pruebas (solo builds de TestFlight / debug)
   // ---------------------------------------------------------------------

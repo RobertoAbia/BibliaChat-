@@ -12,16 +12,12 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
   /// true mientras se guardan las respuestas (incluye reintentos silenciosos).
   final bool isLoading;
 
-  /// true solo si consta que el usuario puede iniciar el trial gratuito.
-  final bool trialAvailable;
-
   const OnboardingPlanPreviewPage({
     super.key,
     required this.motive,
     required this.motiveDetail,
     required this.onStart,
     this.isLoading = false,
-    this.trialAvailable = false,
   });
 
   @override
@@ -217,11 +213,9 @@ class OnboardingPlanPreviewPage extends StatelessWidget {
                         child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            trialAvailable
-                                ? 'Comenzar gratis'
-                                : 'Comenzar mi viaje',
-                            style: const TextStyle(
+                          const Text(
+                            'Comenzar',
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
