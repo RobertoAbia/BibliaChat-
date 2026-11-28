@@ -775,17 +775,20 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       height: 1.15,
     );
     final cleanName = name?.trim();
+    // Centrado, igual que la cabecera de la prueba gratuita.
+    Widget centered(String text, TextStyle style) => SizedBox(
+          width: double.infinity,
+          child: Text(text, textAlign: TextAlign.center, style: style),
+        );
     if (cleanName == null || cleanName.isEmpty) {
-      return const [
-        Text('No pierdas ni un\nsolo momento de fe', style: titleStyle),
-      ];
+      return [centered('No pierdas ni un\nsolo momento de fe', titleStyle)];
     }
     return [
-      Text('$cleanName, tu plan\nde fe está listo', style: titleStyle),
+      centered('$cleanName, tu plan\nde fe está listo', titleStyle),
       const SizedBox(height: 10),
-      Text(
+      centered(
         'Todo lo que necesitas para ${PaywallPricing.objectivePhrase(motive)}.',
-        style: const TextStyle(
+        const TextStyle(
           fontSize: 15,
           color: AppTheme.textSecondary,
           height: 1.3,
@@ -804,7 +807,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         (longFirst ? [long, short] : [short, long]).whereType<Widget>();
     return [
       for (final (i, card) in cards.indexed) ...[
-        if (i > 0) const SizedBox(height: 10),
+        // 16: deja aire entre la etiqueta de prueba gratuita (que sobresale
+        // por arriba de su tarjeta) y la tarjeta anterior.
+        if (i > 0) const SizedBox(height: 16),
         card,
       ],
     ];
