@@ -199,18 +199,18 @@ void main() {
       await _dispose(tester);
     });
 
-    testWidgets('el texto de condiciones va bajo el botón en los dos planes',
+    testWidgets('el texto de condiciones va sobre el botón en los dos planes',
         (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(
-        tester.getTopLeft(find.textContaining('Hoy no se te cobra nada')).dy,
-        greaterThan(tester.getBottomLeft(find.text('Empezar gratis')).dy),
+        tester.getBottomLeft(find.textContaining('Hoy no se te cobra nada')).dy,
+        lessThan(tester.getTopLeft(find.text('Empezar gratis')).dy),
       );
       await tester.tap(find.text('Acceso Anual'));
       await tester.pump(const Duration(milliseconds: 400));
       expect(
-        tester.getTopLeft(find.textContaining('Cancela en cualquier')).dy,
-        greaterThan(tester.getBottomLeft(find.text('Comenzar ahora')).dy),
+        tester.getBottomLeft(find.textContaining('Cancela en cualquier')).dy,
+        lessThan(tester.getTopLeft(find.text('Comenzar ahora')).dy),
       );
       await _dispose(tester);
     });

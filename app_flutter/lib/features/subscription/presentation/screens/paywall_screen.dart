@@ -471,6 +471,42 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
                     const SizedBox(height: 14),
 
+                    // Microcopy sobre el botón: condiciones del plan seleccionado.
+                    // Altura mínima de dos renglones: este bloque está anclado
+                    // al fondo, así que si el texto ocupara un renglón en un
+                    // plan y dos en otro, el botón saltaría al cambiar de plan.
+                    Container(
+                      constraints: const BoxConstraints(minHeight: 34),
+                      alignment: Alignment.center,
+                      child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.check_circle,
+                          size: 16,
+                          color: AppTheme.primaryColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            showTrialCopy
+                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
+                                : selectedIntro != null
+                                    ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
+                                    : 'Cancela en cualquier momento, sin compromiso.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppTheme.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    ),
+                    ),
+
+                    const SizedBox(height: 10),
+
                     // Error
                     if (subscriptionState.error != null) ...[
                       Text(
@@ -546,43 +582,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                             ),
                     ),
 
-                    const SizedBox(height: 10),
-
-                    // Microcopy bajo el botón: condiciones del plan seleccionado.
-                    // Altura mínima de dos renglones: este bloque está anclado
-                    // al fondo, así que si el texto ocupara un renglón en un
-                    // plan y dos en otro, el botón saltaría al cambiar de plan.
-                    Container(
-                      constraints: const BoxConstraints(minHeight: 34),
-                      alignment: Alignment.center,
-                      child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.check_circle,
-                          size: 16,
-                          color: AppTheme.primaryColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            showTrialCopy
-                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
-                                : selectedIntro != null
-                                    ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
-                                    : 'Cancela en cualquier momento, sin compromiso.',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppTheme.textSecondary,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
-                    ),
-
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
 
                     // Footer: Términos · Privacidad · Restaurar. FittedBox:
                     // en pantallas estrechas encoge en vez de desbordarse.
