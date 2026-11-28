@@ -199,19 +199,36 @@ void main() {
       await _dispose(tester);
     });
 
-    testWidgets('por defecto el plan largo va arriba', (tester) async {
+    testWidgets('el texto de condiciones va bajo el botón en los dos planes',
+        (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
-      expect(top(tester, 'Acceso Anual'), lessThan(top(tester, 'Acceso Mensual')));
+      expect(
+        tester.getTopLeft(find.textContaining('Hoy no se te cobra nada')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Empezar gratis')).dy),
+      );
+      await tester.tap(find.text('Acceso Anual'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester.getTopLeft(find.textContaining('Cancela en cualquier')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Comenzar ahora')).dy),
+      );
       await _dispose(tester);
     });
 
-    testWidgets('paywall_annual_first=false pone el plan corto arriba',
-        (tester) async {
-      RemoteConfigService.debugOverrides = {
-        RemoteConfigService.paywallAnnualFirstKey: false,
-      };
+    testWidgets('por defecto el plan corto va arriba', (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(top(tester, 'Acceso Mensual'), lessThan(top(tester, 'Acceso Anual')));
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
+    });
+
+    testWidgets('paywall_annual_first=true pone el plan largo arriba',
+        (tester) async {
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallAnnualFirstKey: true,
+      };
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expect(top(tester, 'Acceso Anual'), lessThan(top(tester, 'Acceso Mensual')));
       expect(tester.takeException(), isNull);
       await _dispose(tester);
     });

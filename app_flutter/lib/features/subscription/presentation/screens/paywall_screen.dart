@@ -423,14 +423,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     // pantallas pequeñas
                     const SizedBox(height: 12),
                     _buildSocialProof(),
-                    const SizedBox(height: 12),
+                    // 18: la etiqueta de prueba gratuita sobresale por arriba
+                    // de la primera tarjeta y no debe rozar la cita.
+                    const SizedBox(height: 18),
 
                     // Tarjetas de planes: una por paquete de la oferta, con
                     // los textos derivados del periodo real del producto. La
                     // prueba gratuita es una etiqueta sobre la tarjeta que la
                     // tiene; el título siempre dice qué plan es.
                     // Orden según Remote Config `paywall_annual_first`
-                    // (default: plan largo arriba).
+                    // (default: plan corto arriba).
                     ..._orderCards(
                       longFirst: RemoteConfigService().paywallLongFirst,
                       long: longPackage == null
