@@ -260,7 +260,7 @@ class _PrePaywallScreenState extends ConsumerState<PrePaywallScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'Empezar mi prueba',
+                              'Empezar gratis',
                               maxLines: 1,
                               style: const TextStyle(
                                 fontSize: 17,
