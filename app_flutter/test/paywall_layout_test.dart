@@ -187,6 +187,18 @@ void main() {
     double top(WidgetTester tester, String text) =>
         tester.getTopLeft(find.text(text)).dy;
 
+    testWidgets('el botón no se mueve al cambiar de plan', (tester) async {
+      // 320 px: el texto de condiciones de la prueba ocupa dos renglones y el
+      // del plan sin prueba, uno.
+      await _pumpPaywall(tester, size: const Size(320, 568), plans: plans);
+      final withTrial = tester.getTopLeft(find.text('Empezar gratis')).dy;
+      await tester.tap(find.text('Acceso Anual'));
+      await tester.pump(const Duration(milliseconds: 400));
+      final withoutTrial = tester.getTopLeft(find.text('Comenzar ahora')).dy;
+      expect(withoutTrial, withTrial);
+      await _dispose(tester);
+    });
+
     testWidgets('por defecto el plan largo va arriba', (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(top(tester, 'Acceso Anual'), lessThan(top(tester, 'Acceso Mensual')));
