@@ -42,6 +42,16 @@ class RemoteConfigService {
 
   FirebaseRemoteConfig? _rc;
 
+  /// Valores forzados para tests (clave → valor), con prioridad sobre
+  /// Firebase. null en la app real.
+  @visibleForTesting
+  static Map<String, Object>? debugOverrides;
+
+  String? _string(String key) =>
+      debugOverrides?[key] as String? ?? _rc?.getString(key);
+
+  bool? _bool(String key) => debugOverrides?[key] as bool? ?? _rc?.getBool(key);
+
   /// Inicializa Remote Config. Aplica valores ya cacheados al instante
   /// (`activate`) y lanza el fetch en background para la próxima apertura.
   /// No bloquea con red: en la 1ª instalación se usan los defaults.
@@ -86,7 +96,7 @@ class RemoteConfigService {
   /// Conjunto de step_names del onboarding que deben ocultarse.
   /// Tolera tanto JSON array (`["a","b"]`) como lista plana (`a,b`).
   Set<String> get hiddenOnboardingSteps {
-    final raw = (_rc?.getString(hiddenStepsKey) ?? '').trim();
+    final raw = (_string(hiddenStepsKey) ?? '').trim();
     if (raw.isEmpty) return {};
 
     // Formato JSON array: ["a","b"]
@@ -113,21 +123,21 @@ class RemoteConfigService {
   }
 
   /// Si se muestra la pantalla previa al paywall (default false).
-  bool get prePaywallEnabled => _rc?.getBool(prePaywallEnabledKey) ?? false;
+  bool get prePaywallEnabled => _bool(prePaywallEnabledKey) ?? false;
 
   /// Identificador de la oferta de RevenueCat a mostrar ('' = Current).
   String get paywallOffering =>
-      (_rc?.getString(paywallOfferingKey) ?? '').trim();
+      (_string(paywallOfferingKey) ?? '').trim();
 
   /// `long`, `short` o `auto`. Cualquier otro valor se trata como `auto`.
   String get paywallDefaultPlan {
     final raw =
-        (_rc?.getString(paywallDefaultPlanKey) ?? 'auto').trim().toLowerCase();
+        (_string(paywallDefaultPlanKey) ?? 'auto').trim().toLowerCase();
     if (raw == 'long' || raw == 'annual') return 'long';
     if (raw == 'short' || raw == 'monthly') return 'short';
     return 'auto';
   }
 
   /// Si el plan largo va encima del corto en el paywall (default true).
-  bool get paywallLongFirst => _rc?.getBool(paywallAnnualFirstKey) ?? true;
+  bool get paywallLongFirst => _bool(paywallAnnualFirstKey) ?? true;
 }

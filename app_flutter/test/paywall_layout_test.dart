@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:biblia_chat/core/services/remote_config_service.dart';
 import 'package:biblia_chat/core/services/revenue_cat_service.dart';
 import 'package:biblia_chat/features/profile/domain/entities/user_profile.dart';
 import 'package:biblia_chat/features/profile/presentation/providers/user_profile_provider.dart';
@@ -173,4 +174,133 @@ void main() {
       await _dispose(tester);
     });
   }
+
+  group('Configuración desde Remote Config', () {
+    const size = Size(393, 852);
+    final plans = (long: _annual, short: _monthlyWithTrial);
+
+    tearDown(() async {
+      RemoteConfigService.debugOverrides = null;
+      await RevenueCatService.instance.clearCachedUserState();
+    });
+
+    double top(WidgetTester tester, String text) =>
+        tester.getTopLeft(find.text(text)).dy;
+
+    testWidgets('por defecto el plan largo va arriba', (tester) async {
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expect(top(tester, 'Acceso Anual'), lessThan(top(tester, 'Acceso Mensual')));
+      await _dispose(tester);
+    });
+
+    testWidgets('paywall_annual_first=false pone el plan corto arriba',
+        (tester) async {
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallAnnualFirstKey: false,
+      };
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expect(top(tester, 'Acceso Mensual'), lessThan(top(tester, 'Acceso Anual')));
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
+    });
+
+    // Cabecera de beneficios + "Comenzar ahora" = seleccionado el anual (sin
+    // prueba). Cabecera de la prueba + "Empezar gratis" = el mensual.
+    void expectLongSelected() {
+      expect(find.text('Chat ilimitado con IA'), findsOneWidget);
+      expect(find.text('Comenzar ahora'), findsOneWidget);
+    }
+
+    void expectShortSelected() {
+      expect(find.textContaining('así funciona tu'), findsOneWidget);
+      expect(find.text('Empezar gratis'), findsOneWidget);
+    }
+
+    for (final value in ['long', 'annual', ' LONG ']) {
+      testWidgets('paywall_default_plan="$value" preselecciona el largo',
+          (tester) async {
+        RemoteConfigService.debugOverrides = {
+          RemoteConfigService.paywallDefaultPlanKey: value,
+        };
+        await _pumpPaywall(tester, size: size, plans: plans);
+        expectLongSelected();
+        await _dispose(tester);
+      });
+    }
+
+    for (final value in ['short', 'monthly']) {
+      testWidgets('paywall_default_plan="$value" preselecciona el corto',
+          (tester) async {
+        RemoteConfigService.debugOverrides = {
+          RemoteConfigService.paywallDefaultPlanKey: value,
+        };
+        await _pumpPaywall(tester, size: size, plans: plans);
+        expectShortSelected();
+        await _dispose(tester);
+      });
+    }
+
+    testWidgets('auto (o un valor desconocido) preselecciona el plan con prueba',
+        (tester) async {
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallDefaultPlanKey: 'cualquier-cosa',
+      };
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expectShortSelected();
+      await _dispose(tester);
+    });
+
+    testWidgets('auto sin prueba disponible preselecciona el largo y no la anuncia',
+        (tester) async {
+      RevenueCatService.instance.seedTrialEligibility(false);
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expectLongSelected();
+      expect(find.textContaining('DÍAS GRATIS'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
+    });
+
+    testWidgets('"short" con un único plan cae al que existe', (tester) async {
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallDefaultPlanKey: 'short',
+      };
+      await _pumpPaywall(tester,
+          size: size, plans: (long: _annual, short: null));
+      expectLongSelected();
+      await _dispose(tester);
+    });
+
+    test('paywall_offering elige la oferta; si no existe, usa la actual', () {
+      final current = Offering('default', '', const {}, [_annual]);
+      final weekly = Offering('semanal_test', '', const {}, [_weeklyPaidIntro]);
+      const empty = Offering('vacia', '', {}, []);
+      final offerings = Offerings(
+        {'default': current, 'semanal_test': weekly, 'vacia': empty},
+        current: current,
+      );
+      final rc = RevenueCatService.instance;
+
+      expect(rc.paywallOffering(offerings), current);
+
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOfferingKey: 'semanal_test',
+      };
+      expect(rc.paywallOffering(offerings), weekly);
+
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOfferingKey: ' semanal_test ',
+      };
+      expect(rc.paywallOffering(offerings), weekly);
+
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOfferingKey: 'no_existe',
+      };
+      expect(rc.paywallOffering(offerings), current);
+
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOfferingKey: 'vacia',
+      };
+      expect(rc.paywallOffering(offerings), current);
+    });
+  });
 }
