@@ -431,7 +431,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     // los textos derivados del periodo real del producto. La
                     // prueba gratuita es una etiqueta sobre la tarjeta que la
                     // tiene; el título siempre dice qué plan es.
-                    // Orden según Remote Config `paywall_annual_first`
+                    // Orden según Remote Config `paywall_first_plan`
                     // (default: plan corto arriba).
                     ..._orderCards(
                       longFirst: RemoteConfigService().paywallLongFirst,

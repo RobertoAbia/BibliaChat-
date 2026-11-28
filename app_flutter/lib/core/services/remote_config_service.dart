@@ -37,10 +37,10 @@ class RemoteConfigService {
   /// como sinónimos de `long` y `short`.
   static const String paywallDefaultPlanKey = 'paywall_default_plan';
 
-  /// Si true, la tarjeta del plan largo se muestra encima de la del corto.
-  /// Por defecto false: el plan corto (el que suele llevar la prueba
-  /// gratuita y entra preseleccionado) va arriba.
-  static const String paywallAnnualFirstKey = 'paywall_annual_first';
+  /// Plan cuya tarjeta va arriba en el paywall: `short` (default: el plan
+  /// corto, que suele llevar la prueba gratuita) o `long`. Mismos valores
+  /// que `paywall_default_plan`; `monthly`/`annual` valen como sinónimos.
+  static const String paywallFirstPlanKey = 'paywall_first_plan';
 
   FirebaseRemoteConfig? _rc;
 
@@ -70,7 +70,7 @@ class RemoteConfigService {
         prePaywallEnabledKey: false,
         paywallOfferingKey: '',
         paywallDefaultPlanKey: 'auto',
-        paywallAnnualFirstKey: false,
+        paywallFirstPlanKey: 'short',
       });
       // Aplica los últimos valores fetchados (cacheados en disco) sin red.
       await rc.activate();
@@ -140,6 +140,12 @@ class RemoteConfigService {
     return 'auto';
   }
 
-  /// Si el plan largo va encima del corto en el paywall (default false).
-  bool get paywallLongFirst => _bool(paywallAnnualFirstKey) ?? false;
+  /// Si el plan largo va encima del corto en el paywall. Solo con
+  /// `paywall_first_plan` = `long` (o `annual`); cualquier otro valor deja
+  /// el corto arriba.
+  bool get paywallLongFirst {
+    final raw =
+        (_string(paywallFirstPlanKey) ?? 'short').trim().toLowerCase();
+    return raw == 'long' || raw == 'annual';
+  }
 }

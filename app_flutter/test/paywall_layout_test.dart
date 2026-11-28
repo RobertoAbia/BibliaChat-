@@ -222,16 +222,32 @@ void main() {
       await _dispose(tester);
     });
 
-    testWidgets('paywall_annual_first=true pone el plan largo arriba',
-        (tester) async {
-      RemoteConfigService.debugOverrides = {
-        RemoteConfigService.paywallAnnualFirstKey: true,
-      };
-      await _pumpPaywall(tester, size: size, plans: plans);
-      expect(top(tester, 'Acceso Anual'), lessThan(top(tester, 'Acceso Mensual')));
-      expect(tester.takeException(), isNull);
-      await _dispose(tester);
-    });
+    for (final value in ['long', 'annual', ' Long ']) {
+      testWidgets('paywall_first_plan="$value" pone el plan largo arriba',
+          (tester) async {
+        RemoteConfigService.debugOverrides = {
+          RemoteConfigService.paywallFirstPlanKey: value,
+        };
+        await _pumpPaywall(tester, size: size, plans: plans);
+        expect(
+            top(tester, 'Acceso Anual'), lessThan(top(tester, 'Acceso Mensual')));
+        expect(tester.takeException(), isNull);
+        await _dispose(tester);
+      });
+    }
+
+    for (final value in ['short', 'monthly', 'valor-mal-escrito']) {
+      testWidgets('paywall_first_plan="$value" deja el plan corto arriba',
+          (tester) async {
+        RemoteConfigService.debugOverrides = {
+          RemoteConfigService.paywallFirstPlanKey: value,
+        };
+        await _pumpPaywall(tester, size: size, plans: plans);
+        expect(
+            top(tester, 'Acceso Mensual'), lessThan(top(tester, 'Acceso Anual')));
+        await _dispose(tester);
+      });
+    }
 
     // Cabecera de beneficios + "Comenzar ahora" = seleccionado el anual (sin
     // prueba). Cabecera de la prueba + "Empezar gratis" = el mensual.
