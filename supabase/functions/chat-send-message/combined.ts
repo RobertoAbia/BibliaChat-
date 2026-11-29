@@ -507,6 +507,7 @@ async function getUserProfile(
     origin: data.origin || DEFAULTS.origin,
     age_group: data.age_group || DEFAULTS.age_group,
     ai_memory: data.ai_memory || DEFAULTS.ai_memory,
+    timezone: data.timezone ?? null,
   };
 }
 
