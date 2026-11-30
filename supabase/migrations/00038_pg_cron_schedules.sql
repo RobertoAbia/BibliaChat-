@@ -61,6 +61,29 @@ select cron.schedule(
   $cron$
 );
 
+-- Evangelio de MAÑANA por adelantado: 12:05 UTC. La app pide el evangelio
+-- de la fecha LOCAL del usuario, pero la función genera por fecha UTC: sin
+-- esto, quien va por delante de UTC (Europa) se quedaba sin contenido desde
+-- su medianoche hasta las 00:05 UTC. Generándolo 12 h antes, está listo en
+-- la medianoche de cualquier zona horaria. La tarea anterior queda de red.
+select cron.schedule(
+  'evangelio-de-manana',
+  '5 12 * * *',
+  $cron$
+  select net.http_post(
+    url := 'https://popqvhrgsokuviwtscid.supabase.co/functions/v1/clever-worker',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (
+        select decrypted_secret from vault.decrypted_secrets
+        where name = 'service_role_key')),
+    body := jsonb_build_object(
+      'date', to_char((now() at time zone 'utc') + interval '1 day', 'YYYY-MM-DD')),
+    timeout_milliseconds := 120000
+  );
+  $cron$
+);
+
 -- Diagnóstico:
 --   select jobid, jobname, schedule, active from cron.job;
 --   select jobid, status, return_message, start_time
