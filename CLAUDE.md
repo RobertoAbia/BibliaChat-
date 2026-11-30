@@ -74,7 +74,7 @@ BibliaChat/
 - `deleted_user_archives` (archivado pseudonimizado para GDPR, 3 años retención)
 - `liturgical_readings` (calendario litúrgico católico - 365 días/año)
 
-## Migraciones SQL (34 total)
+## Migraciones SQL (38 total)
 - 00001-00009: Tablas core, ENUMs, RLS, índices
 - 00010: `rc_app_user_id` para restaurar compras
 - 00011: `gender` + enum `gender_type`
@@ -101,6 +101,10 @@ BibliaChat/
 - 00032: Columnas demografía + consentimiento GDPR en `deleted_user_archives` (gender, country_code, motive, motive_detail, features, consent_terms_at, consent_data_at)
 - 00033: `email_hash` en `deleted_user_archives` para búsqueda por email en juicios (SHA256)
 - 00034: Función SQL `register_device_token()` con SECURITY DEFINER para evitar RLS violation al reusar dispositivo
+- 00035: Función SQL `increment_daily_messages()`: el contador diario de mensajes lo incrementa el servidor de forma atómica
+- 00036: UNIQUE en `deleted_user_archives.user_id_hash`
+- 00037: `client_message_id` en `chat_messages` + índice único parcial (reintentos del chat sin mensajes duplicados)
+- 00038: Tareas programadas con `pg_cron` + `pg_net` (notificaciones cada hora y evangelio del día), en sustitución de GitHub Actions
 
 ## EPICs del Proyecto (12 total)
 - **EPIC 0-1:** Foundation + Base de datos + RLS
@@ -2175,6 +2179,55 @@ BibliaChat/
 - [ ] RevenueCat Android (pospuesto - requiere subir APK a Play Console primero)
 - [ ] **Feature: Widget versículo en Lock Screen** (iOS) + Home Screen (Android) - PLANIFICADO
 
+## Estado a 30 de noviembre de 2026 — versión 1.2.1
+
+**En producción:** 1.2.1 (build 54), publicada en la App Store el 29 nov 2026. App Store ID `6757599822`, nombre en tienda "Santa Biblia: Chat diario". Las secciones anteriores de este documento describen el histórico; donde contradigan a esta, manda esta.
+
+### Onboarding → paywall (1.2.1)
+- El botón final del plan preview dice **"Comenzar"**. Al pulsarlo se guardan las respuestas con 3 reintentos silenciosos (timeout de 8 s cada uno); si fallan, aviso flotante "No hemos podido guardar tus respuestas…" y evento `onboarding_save_failed`.
+- Del plan preview se va **directo al paywall**. La pantalla previa (`PrePaywallScreen`) sigue en el código pero apagada por defecto; se reactiva con Remote Config `pre_paywall_enabled = true`.
+- La elegibilidad de la prueba gratuita se consulta a Apple durante la pantalla "Analizando", para que el paywall no parpadee.
+
+### Paywall (rediseñado en 1.2.1)
+- Sin interruptor. Dos tarjetas tituladas por su plan ("Acceso Mensual", "Acceso Anual", "Acceso Semanal"…), con etiqueta "N DÍAS GRATIS" sobre la que tiene prueba. El plan corto va arriba.
+- La cabecera cambia con el plan seleccionado: con prueba, "{Nombre}, así funciona tu prueba de N días gratis" + línea con el objetivo del usuario + calendario Hoy / Día 2 / Día N (`TrialTimeline`); sin prueba, "{Nombre}, tu plan de fe está listo" + 3 beneficios.
+- Encima del botón, la frase de condiciones con tic azul ("Hoy no se te cobra nada. Después, X/periodo." o "Cancela en cualquier momento, sin compromiso."). Botón: "Empezar gratis" / "Comenzar ahora".
+- **Todo sale del producto real** (`paywall_pricing.dart`, `BillingPeriod`): duración del plan, días de prueba, ofertas introductorias de pago, precio equivalente del plan largo en el periodo del corto y % de ahorro. Máximo 2 planes por oferta.
+- Tests: `test/paywall_pricing_test.dart` (cálculos y textos) y `test/paywall_layout_test.dart` (dibuja el paywall real con planes simulados en 320/375/393 px y comprueba cada clave de Remote Config).
+
+### Firebase Remote Config (5 claves, todas creadas en el panel)
+| Clave | Valores | Por defecto en la app |
+|---|---|---|
+| `onboarding_hidden_steps` | Lista de pasos a ocultar. En producción: `["consent","age"]`. No ocultar `motive` ni `motive_detail` (de ellos sale el plan de 7 días) | vacío |
+| `paywall_offering` | Identificador de una oferta de RevenueCat. Si no existe, se usa la actual | vacío = oferta "Current" |
+| `paywall_first_plan` | `short` / `long`: qué plan va arriba | `short` |
+| `paywall_default_plan` | `auto` / `short` / `long`: qué plan entra seleccionado | `auto` (el que tiene prueba; si no, el largo) |
+| `pre_paywall_enabled` | `true` / `false`: pantalla previa al paywall | `false` |
+
+Solo tienen efecto en usuarios con la 1.2.1 o posterior.
+
+### Planes y ofertas (RevenueCat, proyecto `proj1a629a12`)
+- Oferta actual `default`: anual (sin prueba) + mensual (prueba de 3 días).
+- Oferta `semanal_test` (creada el 29 nov 2026, **sin activar**): semanal `ee.bikain.bibliachat.premium.weekly` (4,99 USD, prueba de 3 días) + anual. El producto semanal está en revisión de Apple. Para activarla cuando lo aprueben: `paywall_offering = semanal_test` en Remote Config. No activarla antes: en producción la tienda no entrega productos sin aprobar.
+- Todo producto nuevo debe crearse en el grupo de suscripción "Biblia Chat Premium" y adjuntarse al entitlement `premium`.
+
+### Modo de pruebas (solo TestFlight)
+En TestFlight la elegibilidad de la prueba gratuita va atada al Apple ID real y no se puede reiniciar (las cuentas sandbox no se usan en TestFlight). Pulsación larga sobre el logo de la pantalla Welcome → alterna "simular trial disponible": la app pinta el recorrido con prueba aunque la cuenta ya la haya gastado. Solo cambia lo que se pinta, no lo que cobra Apple. No actúa en instalaciones de la App Store (`installerStore != com.apple.testflight`).
+
+### Backend (desplegado el 30 nov 2026)
+- `chat-send-message`: reintentos idempotentes (`client_message_id`), contador diario en servidor solo para apps ≥ 1.2.0 (las que envían `local_date`), tope anti-abuso de 150 mensajes/día para no premium, timeouts en las llamadas a OpenAI, y los 4 prompts de planes de motivo.
+- `send-daily-reminders`: lee usuarios por tandas (antes se cortaba en 1.000 filas).
+- Las funciones se despliegan pegando el archivo en el panel de Supabase. Antes de pegar: `deno check <archivo>` y copia de seguridad del código que haya en el panel (lo desplegado puede no coincidir con git).
+
+### Pendientes
+- [ ] Activar `semanal_test` cuando Apple apruebe el producto semanal (y corregir la errata "semama" de su descripción en App Store Connect; moverlo al nivel 1 del grupo).
+- [ ] Medir el embudo con datos desde el 29 nov y compararlo con el del 26-27 nov (el 40% se perdía entre `onboarding_complete` y `paywall_viewed`).
+- [ ] Cargar el calendario litúrgico de 2027 antes del 31 dic 2026 (ver Mantenimiento).
+- [ ] Apagar el workflow `daily-gospel.yml` de GitHub cuando se confirme que pg_cron genera el evangelio.
+- [ ] Verificación de Bikain OÜ en Apple Business (reenviada el 28 nov con D-U-N-S + dominio `releasemvps.com`); no borrar el registro TXT `apple-domain-verification` del DNS en Hostinger.
+- [ ] Cambiar la versión de Xcode en Codemagic antes de abril de 2027 (Apple exigirá el SDK de iOS 27).
+- [ ] Actualizar la zona horaria del perfil al abrir la app (hoy solo se guarda al terminar el onboarding).
+
 ## Comandos Útiles
 ```bash
 # Flutter
@@ -2201,31 +2254,31 @@ supabase functions serve
 
 ## ⚠️ Mantenimiento Periódico
 
-### GitHub Actions — crons desactivados por inactividad (cada 60 días)
-**Último keepalive:** 6 de septiembre de 2026 (commit vacío `3c1ca4b` en `main`)
-**Próximo vencimiento:** principios de noviembre de 2026
+### Tareas programadas — ahora en Supabase (pg_cron), ya no en GitHub
+Desde el 30 nov 2026 las tareas programadas corren dentro de Supabase con `pg_cron` + `pg_net` (definición en `supabase/migrations/00038_pg_cron_schedules.sql`). Motivo: GitHub ejecutaba el cron horario de notificaciones solo ~3 veces al día (la mayoría de avisos no se enviaban), el del evangelio con 7-9 horas de retraso, y además apagaba ambos tras 60 días sin commits en `main`.
 
-GitHub desactiva los workflows programados (`daily-gospel.yml` y `send-notifications.yml`) cuando pasan 60 días sin commits en `main`. Los commits en ramas feature NO cuentan. Síntoma: Home muestra "No hay contenido disponible", candados en toda la semana y no llegan notificaciones.
+| Tarea | Cron (UTC) | Qué hace |
+|---|---|---|
+| `notificaciones-cada-hora` | `0 * * * *` | Llama a `send-daily-reminders` con los 4 tipos de aviso |
+| `evangelio-de-manana` | `5 12 * * *` | Genera el evangelio del día siguiente (la app lo pide por fecha local; así está listo en la medianoche de cualquier zona horaria) |
+| `evangelio-del-dia` | `5 0,3 * * *` | Red de seguridad: genera el de hoy si no existiera |
 
-```bash
-# Diagnóstico
-gh workflow list                                  # estado disabled_inactivity = apagado
-gh run list --workflow=daily-gospel.yml --limit 3
+La clave `service_role` está en Vault con el nombre `service_role_key` (JWT legacy de 219 caracteres); no está en el repositorio.
 
-# Reactivar (no requiere commit) y generar el evangelio de hoy
-gh workflow enable daily-gospel.yml
-gh workflow enable send-notifications.yml
-gh workflow run daily-gospel.yml
-
-# Reiniciar el contador de 60 días
-git checkout main && git commit --allow-empty -m "chore: keepalive workflows" && git push
+```sql
+-- Diagnóstico (SQL Editor de Supabase)
+select jobid, jobname, schedule, active from cron.job;
+select jobid, status, return_message, start_time
+  from cron.job_run_details order by start_time desc limit 10;
+select id, status_code, left(content, 200), error_msg, created
+  from net._http_response order by created desc limit 10;
 ```
 
-Solución definitiva pendiente: mover el cron a `pg_cron` en Supabase.
+En GitHub, `send-notifications.yml` está desactivado a mano (reactivarlo duplicaría avisos) y `daily-gospel.yml` sigue activo solo como respaldo. El keepalive de 60 días ya no hace falta.
 
 ### Calendario Litúrgico (ANUAL - Finales de cada año)
 **Última actualización:** Enero 2026 (datos de 2026 completos)
-**Próxima actualización:** Octubre/Noviembre 2026 (para cargar 2027)
+**Próxima actualización:** ⚠️ PENDIENTE — cargar 2027 **antes del 31 de diciembre de 2026 a mediodía (UTC)**. Como el evangelio se genera con un día de adelanto, ese día ya se necesitan los datos del 1 de enero.
 
 El calendario litúrgico católico se almacena localmente en la tabla `liturgical_readings`. Los datos deben actualizarse cada año porque el calendario litúrgico tiene fechas móviles (Pascua, Cuaresma, etc.) que cambian anualmente.
 
@@ -2379,6 +2432,8 @@ cat supabase/migrations/liturgical_data/liturgical_readings_2027.sql
 - **Secrets requeridos:** Ninguno adicional (usa SERVICE_ROLE_KEY)
 
 ## GitHub Actions
+
+> **Histórico.** Desde el 30 nov 2026 las tareas programadas corren en Supabase con `pg_cron` (ver "Mantenimiento Periódico"). `send-notifications.yml` está desactivado y `daily-gospel.yml` queda solo como respaldo.
 
 ### `daily-gospel.yml`
 - **Ubicación:** `.github/workflows/daily-gospel.yml`
