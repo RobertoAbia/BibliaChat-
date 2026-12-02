@@ -2223,8 +2223,8 @@ En TestFlight la elegibilidad de la prueba gratuita va atada al Apple ID real y 
 - [ ] Activar `semanal_test` cuando Apple apruebe el producto semanal (y corregir la errata "semama" de su descripción en App Store Connect; moverlo al nivel 1 del grupo).
 - [ ] Medir el embudo con datos desde el 29 nov y compararlo con el del 26-27 nov (el 40% se perdía entre `onboarding_complete` y `paywall_viewed`).
 - [ ] Cargar el calendario litúrgico de 2027 antes del 31 dic 2026 (ver Mantenimiento).
-- [ ] Apagar el workflow `daily-gospel.yml` de GitHub cuando se confirme que pg_cron genera el evangelio.
-- [ ] Verificación de Bikain OÜ en Apple Business (reenviada el 28 nov con D-U-N-S + dominio `releasemvps.com`); no borrar el registro TXT `apple-domain-verification` del DNS en Hostinger.
+- [x] pg_cron verificado el 2 dic 2026 (24/24 ejecuciones horarias, evangelio generado el día anterior a las 12:05); `daily-gospel.yml` de GitHub desactivado ese día.
+- [x] Bikain OÜ verificada en Apple Business (1 dic 2026, con D-U-N-S + dominio `releasemvps.com`); no borrar el registro TXT `apple-domain-verification` del DNS en Hostinger.
 - [ ] Cambiar la versión de Xcode en Codemagic antes de abril de 2027 (Apple exigirá el SDK de iOS 27).
 - [ ] Actualizar la zona horaria del perfil al abrir la app (hoy solo se guarda al terminar el onboarding).
 
@@ -2274,7 +2274,7 @@ select id, status_code, left(content, 200), error_msg, created
   from net._http_response order by created desc limit 10;
 ```
 
-En GitHub, `send-notifications.yml` está desactivado a mano (reactivarlo duplicaría avisos) y `daily-gospel.yml` sigue activo solo como respaldo. El keepalive de 60 días ya no hace falta.
+En GitHub, los dos workflows (`send-notifications.yml` y `daily-gospel.yml`) están desactivados a mano desde el 30 nov y el 2 dic 2026; reactivar el de notificaciones duplicaría avisos. El keepalive de 60 días ya no hace falta. Ojo: `net._http_response` solo guarda 6 horas; para el histórico usar `cron.job_run_details`.
 
 ### Calendario Litúrgico (ANUAL - Finales de cada año)
 **Última actualización:** Enero 2026 (datos de 2026 completos)
@@ -2433,7 +2433,7 @@ cat supabase/migrations/liturgical_data/liturgical_readings_2027.sql
 
 ## GitHub Actions
 
-> **Histórico.** Desde el 30 nov 2026 las tareas programadas corren en Supabase con `pg_cron` (ver "Mantenimiento Periódico"). `send-notifications.yml` está desactivado y `daily-gospel.yml` queda solo como respaldo.
+> **Histórico.** Desde el 30 nov 2026 las tareas programadas corren en Supabase con `pg_cron` (ver "Mantenimiento Periódico"). Los dos workflows están desactivados.
 
 ### `daily-gospel.yml`
 - **Ubicación:** `.github/workflows/daily-gospel.yml`
