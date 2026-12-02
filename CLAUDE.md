@@ -2218,6 +2218,7 @@ En TestFlight la elegibilidad de la prueba gratuita va atada al Apple ID real y 
 - `chat-send-message`: reintentos idempotentes (`client_message_id`), contador diario en servidor solo para apps ≥ 1.2.0 (las que envían `local_date`), tope anti-abuso de 150 mensajes/día para no premium, timeouts en las llamadas a OpenAI, y los 4 prompts de planes de motivo.
 - `send-daily-reminders`: lee usuarios por tandas (antes se cortaba en 1.000 filas).
 - `chat-send-message` (2 dic 2026): traduce los valores de la BD (`catolica`, `25-34`…) a las claves de los prompts (`catolico`, `young_adult`…). Antes la búsqueda fallaba en silencio y la IA no se adaptaba a 7 de las 10 confesiones ni a la edad. Añadidos prompts para metodista, luterano, ortodoxo y el origen `usa_hispano`. El log "Step 4" muestra la traducción aplicada.
+- `chat-send-message` (2 dic 2026): nueva sección "APRENDIZAJES DE FE" en BASE_PROMPT: cada 2-3 mensajes, si encaja, un aprendizaje breve (versículo, personaje o tradición de su confesión) conectado con lo que cuenta el usuario; nunca en plena crisis; referencias bíblicas solo si son reales. Sustituye al antiguo "máximo 1 cita cada 4-5 mensajes", que dejaba el chat sin contenido de fe.
 - Las funciones se despliegan pegando el archivo en el panel de Supabase. Antes de pegar: `deno check <archivo>` y copia de seguridad del código que haya en el panel (lo desplegado puede no coincidir con git).
 
 ### Pendientes
