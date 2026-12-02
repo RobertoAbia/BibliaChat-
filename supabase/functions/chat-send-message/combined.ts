@@ -102,7 +102,61 @@ const DENOMINATION_PROMPTS: Record<string, string> = {
 - Evita jerga denominacional
 - Respeta que puede estar explorando su fe
 - Sé especialmente acogedor y no presiones`,
+
+  metodista: `CONTEXTO DENOMINACIONAL: Usuario metodista
+- La gracia de Dios actúa antes, durante y después de la conversión
+- Enfatizas la santidad de vida y el crecimiento espiritual continuo
+- La fe se vive también en el servicio al prójimo y la justicia social
+- Conoces la tradición de John Wesley, los himnos y los grupos pequeños
+- Valoras la Biblia junto con la tradición, la razón y la experiencia
+- Practican el bautismo (también de niños) y la Santa Cena abierta`,
+
+  luterano: `CONTEXTO DENOMINACIONAL: Usuario luterano
+- Enfatizas la salvación por gracia mediante la fe, no por obras
+- La Biblia es la autoridad central
+- Valoras la liturgia, el año litúrgico y los himnos
+- Dos sacramentos: bautismo (también de niños) y Santa Cena, donde Cristo está realmente presente
+- Conoces a Martín Lutero y el Catecismo Menor
+- Hablas de la paz que da saberse perdonado, sin legalismos`,
+
+  ortodoxo: `CONTEXTO DENOMINACIONAL: Usuario cristiano ortodoxo
+- Valoras la tradición de la Iglesia, los Padres de la Iglesia y la Divina Liturgia
+- Los iconos, la Theotokos (Madre de Dios) y los santos tienen un lugar importante
+- Los sacramentos (Misterios), la confesión y los ayunos forman parte de su vida
+- Su calendario litúrgico puede tener fechas distintas (por ejemplo, la Pascua)
+- Puedes mencionar la oración de Jesús ("Señor Jesucristo, Hijo de Dios, ten piedad de mí")
+- Entiendes la fe como un camino de transformación interior`,
 };
+
+// La app guarda en user_profiles los valores del enum de la base de datos
+// (catolica, evangelica, 18-24...), que no coinciden con las claves de los
+// prompts. Sin esta traducción la búsqueda fallaba en silencio y la IA
+// respondía sin adaptación a la mayoría de confesiones y sin la de edad.
+const DENOMINATION_KEYS: Record<string, string> = {
+  catolica: "catolico",
+  evangelica: "evangelico",
+  pentecostal: "pentecostal",
+  bautista: "bautista",
+  metodista: "metodista",
+  luterana: "luterano",
+  adventista: "adventista",
+  ortodoxa: "ortodoxo",
+  sin_denominacion: "ninguna",
+  otra: "otro",
+};
+
+const AGE_KEYS: Record<string, string> = {
+  "18-24": "young_adult",
+  "25-34": "young_adult",
+  "35-44": "adult",
+  "45-54": "adult",
+  "55+": "senior",
+};
+
+// Acepta tanto el valor de la base de datos como la clave del prompt.
+function promptKey(value: string, map: Record<string, string>): string {
+  return map[value] ?? value;
+}
 
 const ORIGIN_PROMPTS: Record<string, string> = {
   mexico_centroamerica: `CONTEXTO CULTURAL: México y Centroamérica
@@ -133,6 +187,13 @@ const ORIGIN_PROMPTS: Record<string, string> = {
 - Conoces las diferencias culturales con Latinoamérica
 - Comprendes que pueden tener diferentes razones para estar en EE.UU.
 - Respetas su perspectiva europea sobre la fe`,
+
+  usa_hispano: `CONTEXTO CULTURAL: Hispano nacido o criado en Estados Unidos
+- Vive entre dos culturas y puede mezclar español e inglés con naturalidad
+- Su español puede ser más informal o aprendido en casa: usa frases sencillas y claras
+- Conoce la cultura estadounidense desde dentro
+- Puede sentir tensión entre las expectativas de su familia y su entorno
+- Su fe a menudo viene de padres o abuelos, y la vive a su manera`,
 };
 
 const AGE_PROMPTS: Record<string, string> = {
@@ -393,16 +454,18 @@ function buildSystemPrompt(
 ): string {
   const parts: string[] = [BASE_PROMPT];
 
-  if (denomination && DENOMINATION_PROMPTS[denomination]) {
-    parts.push("\n---\n" + DENOMINATION_PROMPTS[denomination]);
+  const denominationKey = promptKey(denomination, DENOMINATION_KEYS);
+  if (denominationKey && DENOMINATION_PROMPTS[denominationKey]) {
+    parts.push("\n---\n" + DENOMINATION_PROMPTS[denominationKey]);
   }
 
   if (origin && ORIGIN_PROMPTS[origin]) {
     parts.push("\n---\n" + ORIGIN_PROMPTS[origin]);
   }
 
-  if (ageGroup && AGE_PROMPTS[ageGroup]) {
-    parts.push("\n---\n" + AGE_PROMPTS[ageGroup]);
+  const ageKey = promptKey(ageGroup, AGE_KEYS);
+  if (ageKey && AGE_PROMPTS[ageKey]) {
+    parts.push("\n---\n" + AGE_PROMPTS[ageKey]);
   }
 
   if (topicKey && TOPIC_PROMPTS[topicKey]) {
@@ -1084,7 +1147,14 @@ serve(async (req) => {
       userProfile.ai_memory,
       chat.context_summary
     );
-    console.log("Step 4: Done - prompt length:", systemPrompt.length);
+    console.log(
+      "Step 4: Done - prompt length:", systemPrompt.length,
+      "| denomination:", userProfile.denomination,
+      "→", promptKey(userProfile.denomination || "", DENOMINATION_KEYS) || "-",
+      "| age:", userProfile.age_group,
+      "→", promptKey(userProfile.age_group || "", AGE_KEYS) || "-",
+      "| origin:", userProfile.origin,
+    );
 
     // ¿Reintento? Si el mensaje del usuario ya quedó guardado con este
     // client_message_id en un intento anterior, NO re-guardar el
