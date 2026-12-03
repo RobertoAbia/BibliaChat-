@@ -221,6 +221,50 @@ class AnalyticsService {
     );
   }
 
+  /// Usuario pulsa el botón de compra del paywall (se abre la hoja de Apple).
+  /// `with_trial`: 'yes' si el plan pintaba prueba gratuita al pulsar.
+  /// Junto con purchase_cancelled y subscription_started permite separar
+  /// "no pulsa" de "pulsa y se arrepiente en la hoja de Apple".
+  Future<void> logPurchaseAttempt({
+    required String planType,
+    required bool withTrial,
+  }) async {
+    if (kIsWeb) return;
+    await _analytics.logEvent(
+      name: 'purchase_attempt',
+      parameters: {
+        'plan_type': planType,
+        'with_trial': withTrial ? 'yes' : 'no',
+      },
+    );
+  }
+
+  /// Usuario cierra la hoja de compra de Apple sin pagar
+  Future<void> logPurchaseCancelled({
+    required String planType,
+    required bool withTrial,
+  }) async {
+    if (kIsWeb) return;
+    await _analytics.logEvent(
+      name: 'purchase_cancelled',
+      parameters: {
+        'plan_type': planType,
+        'with_trial': withTrial ? 'yes' : 'no',
+      },
+    );
+  }
+
+  /// La compra falla por un error (tienda, red...), no por el usuario
+  Future<void> logPurchaseFailed({required String planType}) async {
+    if (kIsWeb) return;
+    await _analytics.logEvent(
+      name: 'purchase_failed',
+      parameters: {
+        'plan_type': planType,
+      },
+    );
+  }
+
   /// Usuario inicia suscripción
   Future<void> logSubscriptionStarted({required String planType}) async {
     if (kIsWeb) return;

@@ -124,6 +124,14 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
     final wasPremium = state.isPremium;
     state = state.copyWith(isPurchasing: true, error: null);
 
+    final planType = BillingPeriod.of(package)?.analyticsLabel ?? 'other';
+    // Lo que el paywall pintaba al pulsar (en TestFlight el modo pruebas
+    // fuerza la elegibilidad, igual que en la pantalla).
+    final withTrial = PaywallPricing.hasFreeTrial(package) &&
+        _revenueCatService.trialEligible != false;
+    AnalyticsService()
+        .logPurchaseAttempt(planType: planType, withTrial: withTrial);
+
     final result = await _revenueCatService.purchasePackage(package);
 
     if (result == true) {
@@ -134,8 +142,6 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
       // El recordatorio de trial se programa en PurchaseSuccessScreen (tras el
       // priming y solo si la compra inició un trial real), no aquí.
       if (!wasPremium) {
-        final planType =
-            BillingPeriod.of(package)?.analyticsLabel ?? 'other';
         AnalyticsService().logSubscriptionStarted(planType: planType);
         AnalyticsService().setUserProperties(isPremium: true);
       }
@@ -143,9 +149,12 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
       return !wasPremium; // false si ya era premium (no navegar a success)
     } else if (result == null) {
       // User cancelled — no error message
+      AnalyticsService()
+          .logPurchaseCancelled(planType: planType, withTrial: withTrial);
       state = state.copyWith(isPurchasing: false);
       return false;
     } else {
+      AnalyticsService().logPurchaseFailed(planType: planType);
       state = state.copyWith(
         isPurchasing: false,
         error: 'No se pudo completar la compra',
