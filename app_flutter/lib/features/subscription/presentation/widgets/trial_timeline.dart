@@ -30,7 +30,8 @@ class TrialTimeline extends StatelessWidget {
           ),
         _TimelineItem(
           title: 'Día $trialDays',
-          subtitle: 'Termina. Cancela antes y no pagas',
+          subtitle:
+              'Termina la prueba. Si no es para ti, cancelas antes y no pagas',
           isLast: true,
         ),
       ],
