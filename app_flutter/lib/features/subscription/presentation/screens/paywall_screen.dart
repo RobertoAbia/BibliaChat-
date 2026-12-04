@@ -397,8 +397,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                             // prueba gratuita explica cómo funciona la prueba;
                             // sin ella, qué incluye la suscripción.
                             ...(selectedTrialDays != null
-                                ? _buildTrialIntro(profile?.name,
-                                    profile?.motive, selectedTrialDays)
+                                ? _buildTrialIntro(
+                                    profile?.name, selectedTrialDays)
                                 : _buildPlanIntro(
                                     profile?.name, profile?.motive)),
 
@@ -428,26 +428,33 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     // donaciones sean reales.
                     if (RemoteConfigService().paywallCharityEnabled) ...[
                       const SizedBox(height: 10),
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.favorite,
-                            size: 14,
-                            color: AppTheme.primaryColor,
-                          ),
-                          SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Por cada nueva suscripción, donamos 1 \$ a niños en Latinoamérica',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.textSecondary,
+                      // Corazón dentro del texto: con dos renglones, en una
+                      // Row se quedaba suelto a la izquierda.
+                      const Text.rich(
+                        TextSpan(
+                          children: [
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: EdgeInsets.only(right: 6),
+                                child: Icon(
+                                  Icons.favorite,
+                                  size: 14,
+                                  color: AppTheme.primaryColor,
+                                ),
                               ),
-                              textAlign: TextAlign.center,
                             ),
-                          ),
-                        ],
+                            TextSpan(
+                              text:
+                                  'Por cada nueva suscripción, donamos 1 \$ a la educación en valores de niños en Latinoamérica',
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppTheme.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
                     ],
                     // 18: la etiqueta de prueba gratuita sobresale por arriba
@@ -737,7 +744,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
   /// Cabecera cuando el plan seleccionado tiene prueba gratuita: explica en
   /// orden qué pasa hoy, cuándo se avisa y cuándo termina.
-  List<Widget> _buildTrialIntro(String? name, String? motive, int trialDays) {
+  List<Widget> _buildTrialIntro(String? name, int trialDays) {
     final daysLabel = trialDays == 1 ? '1 día' : '$trialDays días';
     final cleanName = name?.trim();
     final titleStart = (cleanName != null && cleanName.isNotEmpty)
@@ -762,19 +769,6 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             fontWeight: FontWeight.w700,
             color: AppTheme.textPrimary,
             height: 1.2,
-          ),
-        ),
-      ),
-      const SizedBox(height: 10),
-      SizedBox(
-        width: double.infinity,
-        child: Text(
-          '$daysLabel para ${PaywallPricing.objectivePhrase(motive)}, sin compromiso.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 15,
-            color: AppTheme.textSecondary,
-            height: 1.3,
           ),
         ),
       ),
