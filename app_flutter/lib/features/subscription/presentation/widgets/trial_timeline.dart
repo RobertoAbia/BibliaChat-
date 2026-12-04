@@ -19,7 +19,7 @@ class TrialTimeline extends StatelessWidget {
       children: [
         const _TimelineItem(
           title: 'Hoy',
-          subtitle: 'Empiezas con acceso a todo sin pagar nada',
+          subtitle: 'Acceso a todo, sin pagar nada',
         ),
         // El aviso solo cabe si queda al menos un día entre él y el fin de
         // la prueba.
@@ -30,8 +30,7 @@ class TrialTimeline extends StatelessWidget {
           ),
         _TimelineItem(
           title: 'Día $trialDays',
-          subtitle:
-              'Termina la prueba. Si no es para ti, cancelas antes y no pagas',
+          subtitle: 'Termina. Cancela antes y no pagas',
           isLast: true,
         ),
       ],

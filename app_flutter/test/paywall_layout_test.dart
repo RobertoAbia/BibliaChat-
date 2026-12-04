@@ -215,6 +215,22 @@ void main() {
       await _dispose(tester);
     });
 
+    testWidgets('cada paso del calendario de la prueba cabe en un renglón',
+        (tester) async {
+      // 375 px: iPhone SE 2ª/3ª y mini. Si un texto pasa a dos renglones, el
+      // calendario crece y el último paso queda tapado por la prueba social.
+      await _pumpPaywall(tester, size: const Size(375, 667), plans: plans);
+      for (final text in [
+        'Acceso a todo, sin pagar nada',
+        'Te avisamos de que la prueba se acaba',
+        'Termina. Cancela antes y no pagas',
+      ]) {
+        expect(tester.getSize(find.text(text)).height, lessThan(24),
+            reason: '"$text" ocupa más de un renglón');
+      }
+      await _dispose(tester);
+    });
+
     testWidgets('por defecto no se muestra la línea benéfica', (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(find.textContaining('donamos 1 \$'), findsNothing);
