@@ -2222,7 +2222,8 @@ En TestFlight la elegibilidad de la prueba gratuita va atada al Apple ID real y 
 - Las funciones se despliegan pegando el archivo en el panel de Supabase. Antes de pegar: `deno check <archivo>` y copia de seguridad del código que haya en el panel (lo desplegado puede no coincidir con git).
 
 ### Pendientes
-- [ ] Activar `semanal_test` cuando Apple apruebe el producto semanal (y corregir la errata "semama" de su descripción en App Store Connect; moverlo al nivel 1 del grupo).
+- [x] `semanal_test` activada el 2 dic 2026 (`paywall_offering = semanal_test`, 100% de usuarios) tras la aprobación de Apple ese mismo día.
+- [ ] Corregir la errata "semama" de la descripción del producto semanal en App Store Connect y moverlo al nivel 1 del grupo.
 - [ ] Medir el embudo con datos desde el 29 nov y compararlo con el del 26-27 nov (el 40% se perdía entre `onboarding_complete` y `paywall_viewed`).
 - [ ] Cargar el calendario litúrgico de 2027 antes del 31 dic 2026 (ver Mantenimiento).
 - [x] pg_cron verificado el 2 dic 2026 (24/24 ejecuciones horarias, evangelio generado el día anterior a las 12:05); `daily-gospel.yml` de GitHub desactivado ese día.
