@@ -215,6 +215,42 @@ void main() {
       await _dispose(tester);
     });
 
+    testWidgets('por defecto no se muestra la línea benéfica', (tester) async {
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expect(find.textContaining('donamos 1 \$'), findsNothing);
+      await _dispose(tester);
+    });
+
+    for (final entry in {
+      '320x568': const Size(320, 568),
+      '375x667': const Size(375, 667),
+      '393x852': size,
+    }.entries) {
+      testWidgets(
+          'paywall_charity_enabled=true muestra la línea sobre el botón · ${entry.key}',
+          (tester) async {
+        RemoteConfigService.debugOverrides = {
+          RemoteConfigService.paywallCharityEnabledKey: true,
+        };
+        await _pumpPaywall(tester, size: entry.value, plans: plans);
+        final charity = find.textContaining('donamos 1 \$');
+        expect(charity, findsOneWidget);
+        expect(
+          tester.getBottomLeft(charity).dy,
+          lessThan(tester
+              .getTopLeft(find.textContaining('Hoy no se te cobra nada'))
+              .dy),
+        );
+        expect(tester.takeException(), isNull);
+        // Plan sin prueba: tampoco desborda.
+        await tester.tap(find.text('Acceso Anual'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Comenzar ahora'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _dispose(tester);
+      });
+    }
+
     testWidgets('por defecto el plan corto va arriba', (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(top(tester, 'Acceso Mensual'), lessThan(top(tester, 'Acceso Anual')));

@@ -42,6 +42,11 @@ class RemoteConfigService {
   /// que `paywall_default_plan`; `monthly`/`annual` valen como sinónimos.
   static const String paywallFirstPlanKey = 'paywall_first_plan';
 
+  /// Si true, el paywall muestra la línea "Por cada nueva suscripción,
+  /// donamos 1 $ a niños en Latinoamérica". Default false: encender solo
+  /// cuando las donaciones sean reales.
+  static const String paywallCharityEnabledKey = 'paywall_charity_enabled';
+
   FirebaseRemoteConfig? _rc;
 
   /// Valores forzados para tests (clave → valor), con prioridad sobre
@@ -71,6 +76,7 @@ class RemoteConfigService {
         paywallOfferingKey: '',
         paywallDefaultPlanKey: 'auto',
         paywallFirstPlanKey: 'short',
+        paywallCharityEnabledKey: false,
       });
       // Aplica los últimos valores fetchados (cacheados en disco) sin red.
       await rc.activate();
@@ -130,6 +136,9 @@ class RemoteConfigService {
   /// Identificador de la oferta de RevenueCat a mostrar ('' = Current).
   String get paywallOffering =>
       (_string(paywallOfferingKey) ?? '').trim();
+
+  /// Si se muestra la línea benéfica en el paywall (default false).
+  bool get paywallCharityEnabled => _bool(paywallCharityEnabledKey) ?? false;
 
   /// `long`, `short` o `auto`. Cualquier otro valor se trata como `auto`.
   String get paywallDefaultPlan {
