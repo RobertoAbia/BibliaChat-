@@ -423,6 +423,33 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     // pantallas pequeñas
                     const SizedBox(height: 12),
                     _buildSocialProof(),
+                    // Línea benéfica (Remote Config `paywall_charity_enabled`,
+                    // apagada por defecto). Solo debe encenderse cuando las
+                    // donaciones sean reales.
+                    if (RemoteConfigService().paywallCharityEnabled) ...[
+                      const SizedBox(height: 10),
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.favorite,
+                            size: 14,
+                            color: AppTheme.primaryColor,
+                          ),
+                          SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Por cada nueva suscripción, donamos 1 \$ a niños en Latinoamérica',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppTheme.textSecondary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     // 18: la etiqueta de prueba gratuita sobresale por arriba
                     // de la primera tarjeta y no debe rozar la cita.
                     const SizedBox(height: 18),
@@ -470,34 +497,6 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     ),
 
                     const SizedBox(height: 14),
-
-                    // Línea benéfica (Remote Config `paywall_charity_enabled`,
-                    // apagada por defecto). Solo debe encenderse cuando las
-                    // donaciones sean reales.
-                    if (RemoteConfigService().paywallCharityEnabled) ...[
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.favorite,
-                            size: 14,
-                            color: AppTheme.primaryColor,
-                          ),
-                          SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              'Por cada nueva suscripción, donamos 1 \$ a niños en Latinoamérica',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppTheme.textSecondary,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                    ],
 
                     // Microcopy sobre el botón: condiciones del plan seleccionado.
                     // Altura mínima de dos renglones: este bloque está anclado

@@ -227,7 +227,7 @@ void main() {
       '393x852': size,
     }.entries) {
       testWidgets(
-          'paywall_charity_enabled=true muestra la línea sobre el botón · ${entry.key}',
+          'paywall_charity_enabled=true muestra la línea sobre los planes · ${entry.key}',
           (tester) async {
         RemoteConfigService.debugOverrides = {
           RemoteConfigService.paywallCharityEnabledKey: true,
@@ -235,11 +235,10 @@ void main() {
         await _pumpPaywall(tester, size: entry.value, plans: plans);
         final charity = find.textContaining('donamos 1 \$');
         expect(charity, findsOneWidget);
+        // Encima de la etiqueta de prueba, que sobresale de la 1ª tarjeta.
         expect(
           tester.getBottomLeft(charity).dy,
-          lessThan(tester
-              .getTopLeft(find.textContaining('Hoy no se te cobra nada'))
-              .dy),
+          lessThan(tester.getTopLeft(find.text('3 DÍAS GRATIS')).dy),
         );
         expect(tester.takeException(), isNull);
         // Plan sin prueba: tampoco desborda.
