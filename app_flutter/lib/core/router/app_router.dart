@@ -26,6 +26,7 @@ import '../../features/settings/presentation/screens/widget_setup_screen.dart';
 import '../../features/study/presentation/screens/plan_day_screen.dart';
 import '../../features/study/presentation/screens/plan_detail_screen.dart';
 import '../../features/study/presentation/screens/study_screen.dart';
+import '../../features/subscription/presentation/screens/one_time_offer_screen.dart';
 import '../../features/subscription/presentation/screens/paywall_screen.dart';
 import '../../features/subscription/presentation/screens/pre_paywall_screen.dart';
 import '../../features/subscription/presentation/screens/purchase_success_screen.dart';
@@ -90,6 +91,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           gate: state.uri.queryParameters['gate'] == 'true',
           source: state.uri.queryParameters['source'] ?? 'onboarding',
         ),
+      ),
+
+      // Oferta única tras cerrar el paywall del onboarding
+      GoRoute(
+        path: RouteConstants.oneTimeOffer,
+        name: 'oneTimeOffer',
+        builder: (context, state) => const OneTimeOfferScreen(),
       ),
 
       // Purchase success (sin bottom navigation)

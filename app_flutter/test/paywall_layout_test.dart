@@ -5,6 +5,7 @@ import 'package:biblia_chat/core/services/revenue_cat_service.dart';
 import 'package:biblia_chat/features/profile/domain/entities/user_profile.dart';
 import 'package:biblia_chat/features/profile/presentation/providers/user_profile_provider.dart';
 import 'package:biblia_chat/features/subscription/presentation/providers/subscription_provider.dart';
+import 'package:biblia_chat/features/subscription/presentation/screens/one_time_offer_screen.dart';
 import 'package:biblia_chat/features/subscription/presentation/screens/paywall_screen.dart';
 import 'package:firebase_core/firebase_core.dart';
 // ignore: depend_on_referenced_packages
@@ -461,6 +462,69 @@ void main() {
         RemoteConfigService.paywallOfferingInAppKey: 'no_existe',
       };
       expect(read(paywallInAppPlansProvider), read(paywallPlansProvider));
+    });
+
+    for (final size in const [Size(320, 568), Size(393, 852)]) {
+      testWidgets(
+          'oferta única: precio rebajado, tachado y % reales · ${size.width.toInt()} px',
+          (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final offer =
+            _pkg('annual_offer', PackageType.annual, 22.49, '22,49 €', 'P1Y');
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              paywallPlansProvider
+                  .overrideWithValue((long: _annual, short: _monthlyWithTrial)),
+              oneTimeOfferPackageProvider.overrideWithValue(offer),
+              subscriptionProvider
+                  .overrideWith((ref) => _FakeSubscriptionNotifier()),
+            ],
+            child: MaterialApp(
+              theme: ThemeData(fontFamily: 'Roboto'),
+              home: const OneTimeOfferScreen(),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Antes de irte: 50 % de descuento'), findsOneWidget);
+        expect(find.text('44,99 €'), findsOneWidget);
+        expect(find.text('22,49 €/año'), findsOneWidget);
+        expect(
+            find.text('Se renueva a 22,49 €/año. Cancela cuando quieras.'),
+            findsOneWidget);
+        expect(find.text('Aprovechar la oferta'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _dispose(tester);
+      });
+    }
+
+    test('paywall_oto_offering: sin configurar o mal escrita no hay oferta', () {
+      final current = Offering('default', '', const {}, [_annual]);
+      final offer =
+          _pkg('annual_offer', PackageType.annual, 22.49, '22,49 €', 'P1Y');
+      final offerings = Offerings(
+        {'default': current, 'oto': Offering('oto', '', const {}, [offer])},
+        current: current,
+      );
+      Package? read() {
+        final container = ProviderContainer(
+            overrides: [offeringsProvider.overrideWithValue(offerings)]);
+        addTearDown(container.dispose);
+        return container.read(oneTimeOfferPackageProvider);
+      }
+
+      expect(read(), isNull);
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOtoOfferingKey: 'no_existe',
+      };
+      expect(read(), isNull);
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOtoOfferingKey: 'oto',
+      };
+      expect(read(), offer);
     });
 
     test('paywall_offering elige la oferta; si no existe, usa la actual', () {

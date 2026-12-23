@@ -255,3 +255,13 @@ final paywallInAppPlansProvider =
   }
   return PaywallPricing.selectPlans(offering);
 });
+
+// Plan rebajado de la oferta única (ver OneTimeOfferScreen): el primer
+// paquete de suscripción de la oferta indicada en Remote Config
+// (`paywall_oto_offering`). Null = no hay oferta única que enseñar.
+final oneTimeOfferPackageProvider = Provider<Package?>((ref) {
+  final id = RemoteConfigService().paywallOtoOffering;
+  if (id.isEmpty) return null;
+  final offering = ref.watch(offeringsProvider)?.getOffering(id);
+  return PaywallPricing.selectPlans(offering).long;
+});

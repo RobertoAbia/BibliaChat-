@@ -17,6 +17,7 @@ import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../providers/subscription_provider.dart';
 import '../utils/paywall_pricing.dart';
 import '../widgets/trial_timeline.dart';
+import 'one_time_offer_screen.dart';
 
 class PaywallScreen extends ConsumerStatefulWidget {
   /// Si true, el paywall actúa de puerta (hard paywall): sin botón de cerrar.
@@ -63,6 +64,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   /// plataforma sin API key). Muestra error + reintento en vez de precios
   /// inventados, y abre la válvula de escape del gate.
   bool _plansTimedOut = false;
+
+  /// La oferta única ya se enseñó (true hasta leerlo del disco: ante la
+  /// duda, no repetirla).
+  bool _otoShown = true;
   Timer? _plansTimer;
 
   void _startPlansTimer() {
@@ -89,6 +94,15 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     // infraestructura indistinguibles de rechazos genuinos
     if (!_hardGate) {
       AnalyticsService().logPaywallDismissed(source: widget.source);
+    }
+    // Quien cierra el paywall del onboarding ve, una sola vez, la oferta
+    // única (si está configurada en Remote Config y su producto ha cargado).
+    if (widget.source == 'onboarding' &&
+        !_hardGate &&
+        !_otoShown &&
+        ref.read(oneTimeOfferPackageProvider) != null) {
+      context.go(RouteConstants.oneTimeOffer);
+      return;
     }
     if (context.canPop()) {
       context.pop();
@@ -223,11 +237,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       // los paquetes, sin parpadeo porque se parte del valor cacheado.
     }
     AnalyticsService().logPaywallViewed(source: widget.source);
-    if (widget.gate) {
-      SharedPreferences.getInstance().then((prefs) => prefs.setInt(
-          PaywallScreen.gateLastShownKey,
-          DateTime.now().millisecondsSinceEpoch));
-    }
+    SharedPreferences.getInstance().then((prefs) {
+      if (widget.gate) {
+        prefs.setInt(PaywallScreen.gateLastShownKey,
+            DateTime.now().millisecondsSinceEpoch);
+      }
+      _otoShown = prefs.getBool(OneTimeOfferScreen.shownKey) ?? false;
+    });
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) setState(() => _canClose = true);
     });

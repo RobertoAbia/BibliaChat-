@@ -44,6 +44,11 @@ class RemoteConfigService {
   /// productos sin prueba.
   static const String paywallOfferingInAppKey = 'paywall_offering_in_app';
 
+  /// Identificador de la oferta de RevenueCat con el plan rebajado de la
+  /// "oferta única": la pantalla que ve, una sola vez, quien cierra el
+  /// paywall del onboarding sin comprar. Vacío = no hay oferta única.
+  static const String paywallOtoOfferingKey = 'paywall_oto_offering';
+
   /// Plan cuya tarjeta va arriba en el paywall: `short` (default: el plan
   /// corto, que suele llevar la prueba gratuita) o `long`. Mismos valores
   /// que `paywall_default_plan`; `monthly`/`annual` valen como sinónimos.
@@ -88,6 +93,7 @@ class RemoteConfigService {
         prePaywallEnabledKey: false,
         paywallOfferingKey: '',
         paywallOfferingInAppKey: '',
+        paywallOtoOfferingKey: '',
         paywallDefaultPlanKey: 'auto',
         paywallFirstPlanKey: 'short',
         paywallCharityEnabledKey: false,
@@ -155,6 +161,10 @@ class RemoteConfigService {
   /// Oferta de los paywalls de fuera del onboarding ('' = la misma).
   String get paywallOfferingInApp =>
       (_string(paywallOfferingInAppKey) ?? '').trim();
+
+  /// Oferta de RevenueCat de la oferta única ('' = desactivada).
+  String get paywallOtoOffering =>
+      (_string(paywallOtoOfferingKey) ?? '').trim();
 
   /// Si se muestra la línea benéfica en el paywall (default false).
   bool get paywallCharityEnabled => _bool(paywallCharityEnabledKey) ?? false;
