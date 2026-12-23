@@ -764,10 +764,22 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     return trialDays == 1 ? '1 DÍA GRATIS' : '$trialDays DÍAS GRATIS';
   }
 
+  /// Titular según desde dónde se abrió el paywall: recuerda lo que la
+  /// persona acaba de intentar hacer. null = titular general (onboarding,
+  /// apertura de la app, Ajustes). No usa el nombre, que puede faltar.
+  String? get _contextTitle => switch (widget.source) {
+        'message_limit' => 'Sigue conversando sin límites',
+        'daily_activity' => 'Desbloquea tu actividad de hoy',
+        'study_plan' => 'Desbloquea todos los planes de estudio',
+        'home' => 'Recupera tus días y tu racha',
+        _ => null,
+      };
+
   /// Cabecera cuando el plan seleccionado tiene prueba gratuita: explica en
   /// orden qué pasa hoy, cuándo se avisa y cuándo termina.
   List<Widget> _buildTrialIntro(String? name, int trialDays) {
     final daysLabel = trialDays == 1 ? '1 día' : '$trialDays días';
+    final contextTitle = _contextTitle;
     final cleanName = name?.trim();
     final titleStart = (cleanName != null && cleanName.isNotEmpty)
         ? '$cleanName, así funciona tu '
@@ -777,13 +789,15 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         width: double.infinity,
         child: Text.rich(
           TextSpan(
-            children: [
-              TextSpan(text: titleStart),
-              TextSpan(
-                text: 'prueba de $daysLabel gratis',
-                style: const TextStyle(color: AppTheme.primaryColor),
-              ),
-            ],
+            children: contextTitle != null
+                ? [TextSpan(text: contextTitle)]
+                : [
+                    TextSpan(text: titleStart),
+                    TextSpan(
+                      text: 'prueba de $daysLabel gratis',
+                      style: const TextStyle(color: AppTheme.primaryColor),
+                    ),
+                  ],
           ),
           textAlign: TextAlign.center,
           style: const TextStyle(
@@ -840,6 +854,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           width: double.infinity,
           child: Text(text, textAlign: TextAlign.center, style: style),
         );
+    final contextTitle = _contextTitle;
+    if (contextTitle != null) return [centered(contextTitle, titleStyle)];
     if (cleanName == null || cleanName.isEmpty) {
       return [centered('No pierdas ni un\nsolo momento de fe', titleStyle)];
     }

@@ -73,6 +73,7 @@ Future<void> _pumpPaywall(
   WidgetTester tester, {
   required Size size,
   required ({Package? long, Package? short}) plans,
+  String source = 'onboarding',
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -96,7 +97,7 @@ Future<void> _pumpPaywall(
       ],
       child: MaterialApp(
         theme: ThemeData(fontFamily: 'Roboto'),
-        home: const PaywallScreen(gate: true),
+        home: PaywallScreen(gate: true, source: source),
       ),
     ),
   );
@@ -263,6 +264,27 @@ void main() {
       expect(find.byIcon(Icons.close), findsOneWidget);
       await _dispose(tester);
     });
+
+    for (final entry in {
+      'message_limit': 'Sigue conversando sin límites',
+      'daily_activity': 'Desbloquea tu actividad de hoy',
+      'study_plan': 'Desbloquea todos los planes de estudio',
+      'home': 'Recupera tus días y tu racha',
+    }.entries) {
+      testWidgets('titular propio al abrirse desde ${entry.key} (320 px)',
+          (tester) async {
+        // 320 px: el más estrecho; no debe desbordar con ningún titular.
+        await _pumpPaywall(tester,
+            size: const Size(320, 568), plans: plans, source: entry.key);
+        expect(find.textContaining(entry.value), findsOneWidget);
+        expect(find.textContaining('así funciona tu'), findsNothing);
+        await tester.tap(find.text('Acceso Anual'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text(entry.value), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _dispose(tester);
+      });
+    }
 
     test('al abrir la app, el paywall de entrada toca cada 3 días', () {
       final now = DateTime(2026, 12, 23, 10);
