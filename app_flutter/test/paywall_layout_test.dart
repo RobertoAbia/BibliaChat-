@@ -430,6 +430,39 @@ void main() {
       await _dispose(tester);
     });
 
+    test('paywall_offering_in_app cambia la oferta solo fuera del onboarding',
+        () {
+      final current = Offering('default', '', const {}, [_monthlyWithTrial]);
+      final noTrial = Offering('sin_prueba', '', const {}, [_annual]);
+      final offerings = Offerings(
+        {'default': current, 'sin_prueba': noTrial},
+        current: current,
+      );
+      ({Package? long, Package? short}) read(ProviderListenable<
+              ({Package? long, Package? short})>
+          provider) {
+        final container = ProviderContainer(
+            overrides: [offeringsProvider.overrideWithValue(offerings)]);
+        addTearDown(container.dispose);
+        return container.read(provider);
+      }
+
+      // Sin configurar: los mismos planes en todos los paywalls.
+      expect(read(paywallInAppPlansProvider), read(paywallPlansProvider));
+
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOfferingInAppKey: 'sin_prueba',
+      };
+      expect(read(paywallPlansProvider).long, _monthlyWithTrial);
+      expect(read(paywallInAppPlansProvider).long, _annual);
+
+      // Mal escrita: no deja el paywall sin planes.
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallOfferingInAppKey: 'no_existe',
+      };
+      expect(read(paywallInAppPlansProvider), read(paywallPlansProvider));
+    });
+
     test('paywall_offering elige la oferta; si no existe, usa la actual', () {
       final current = Offering('default', '', const {}, [_annual]);
       final weekly = Offering('semanal_test', '', const {}, [_weeklyPaidIntro]);

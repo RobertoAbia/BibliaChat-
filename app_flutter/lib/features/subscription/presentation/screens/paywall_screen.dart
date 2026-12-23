@@ -315,7 +315,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     });
 
     final subscriptionState = ref.watch(subscriptionProvider);
-    final plans = ref.watch(paywallPlansProvider);
+    final plans = ref.watch(widget.source == 'onboarding'
+        ? paywallPlansProvider
+        : paywallInAppPlansProvider);
     final shortPackage = plans.short;
     final longPackage = plans.long;
     final shortPeriod = BillingPeriod.of(shortPackage);

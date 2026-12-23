@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/analytics_service.dart';
+import '../../../../core/services/remote_config_service.dart';
 import '../../../../core/services/revenue_cat_service.dart';
 import '../utils/paywall_pricing.dart';
 
@@ -239,4 +240,18 @@ final paywallPlansProvider =
   final offerings = ref.watch(offeringsProvider);
   return PaywallPricing.selectPlans(
       RevenueCatService.instance.paywallOffering(offerings));
+});
+
+// Planes de los paywalls de fuera del onboarding. Los mismos que el del
+// onboarding salvo que Remote Config (`paywall_offering_in_app`) indique
+// otra oferta que exista y tenga paquetes.
+final paywallInAppPlansProvider =
+    Provider<({Package? long, Package? short})>((ref) {
+  final id = RemoteConfigService().paywallOfferingInApp;
+  final offering =
+      id.isEmpty ? null : ref.watch(offeringsProvider)?.getOffering(id);
+  if (offering == null || offering.availablePackages.isEmpty) {
+    return ref.watch(paywallPlansProvider);
+  }
+  return PaywallPricing.selectPlans(offering);
 });

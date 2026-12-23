@@ -126,7 +126,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           RevenueCatService.instance
               .seedTrialEligibility(
                   prefs.getBool(RevenueCatService.trialEligibleCacheKey));
-          context.go('${RouteConstants.paywall}?gate=true');
+          context.go('${RouteConstants.paywall}?gate=true&source=app_open');
         }
         FlutterNativeSplash.remove();
       } else {
