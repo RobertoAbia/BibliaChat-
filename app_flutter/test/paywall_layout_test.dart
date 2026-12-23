@@ -243,19 +243,19 @@ void main() {
       await _dispose(tester);
     });
 
-    testWidgets('por defecto el paywall de entrada no se puede cerrar',
+    testWidgets('paywall_dismissible=false: el paywall de entrada no se cierra',
         (tester) async {
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallDismissibleKey: false,
+      };
       await _pumpPaywall(tester, size: size, plans: plans);
       await tester.pump(const Duration(seconds: 4));
       expect(find.byIcon(Icons.close), findsNothing);
       await _dispose(tester);
     });
 
-    testWidgets('paywall_dismissible=true muestra la X a los 3 segundos',
+    testWidgets('por defecto el paywall de entrada muestra la X a los 3 segundos',
         (tester) async {
-      RemoteConfigService.debugOverrides = {
-        RemoteConfigService.paywallDismissibleKey: true,
-      };
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(find.byIcon(Icons.close), findsNothing);
       await tester.pump(const Duration(seconds: 3));
