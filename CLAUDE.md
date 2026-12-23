@@ -2231,6 +2231,44 @@ En TestFlight la elegibilidad de la prueba gratuita va atada al Apple ID real y 
 - [ ] Cambiar la versión de Xcode en Codemagic antes de abril de 2027 (Apple exigirá el SDK de iOS 27).
 - [ ] Actualizar la zona horaria del perfil al abrir la app (hoy solo se guarda al terminar el onboarding).
 
+## Estado a 23 de diciembre de 2026 — versión 1.2.3 (build 57, sin publicar)
+
+**En producción:** 1.2.2 (build 56), publicada el 5 dic 2026. **En GitHub (main), sin compilar:** 1.2.3+57. Donde esta sección contradiga a las anteriores, manda esta.
+
+### Modo gratis (1.2.3)
+- Todos los paywalls se cierran con una X que aparece a los 3 s (`paywall_dismissible`, `true` por defecto). Quien cierra usa la app gratis.
+- Gratis: evangelio + concepto clave, 5 mensajes de chat al día y los planes que el usuario ya tiene (el del onboarding). Premium: "Para hoy" (3.ª reflexión), empezar planes nuevos, chat ilimitado y días pasados.
+- Sin premium, el día se completa y la racha sube con 2 reflexiones (`requiredSlidesProvider`).
+- Al abrir la app sin premium, el paywall de entrada sale como mucho cada 3 días (`gate_paywall_last_shown` en SharedPreferences). Con `paywall_dismissible = false` sale siempre y no se puede cerrar.
+- Las historias ya no avanzan ni se cierran solas.
+
+### Paywall (1.2.3)
+- Con prueba, la frase sobre el botón vuelve a llevar el precio: "Hoy no se te cobra nada. Después, {precio}{periodo}." (del 6 al 22 dic, 116 de 130 intentos de compra se cancelaron en la hoja de pago de Apple).
+- Titular según el origen (`_contextTitle`, sin nombre de usuario): `message_limit`, `daily_activity`, `study_plan`, `home`.
+- Orígenes (`source`) en analytics: `onboarding`, `app_open`, `message_limit`, `daily_activity`, `study_plan`, `home`, `settings`, `onboarding_offer`.
+- Oferta única (`OneTimeOfferScreen`, ruta `/paywall-offer`): la ve una sola vez quien cierra el paywall del onboarding. Solo se cierra con la X. El % y el precio tachado se calculan frente al plan menos ventajoso del paywall principal durante el periodo de la oferta.
+
+### Remote Config: claves nuevas
+| Clave | Valores | Por defecto en la app |
+|---|---|---|
+| `paywall_dismissible` | `true` / `false`: paywalls cerrables (modo gratis) | `true` |
+| `paywall_offering_in_app` | Oferta de RevenueCat para los paywalls que no son el del onboarding | vacío = la misma oferta |
+| `paywall_oto_offering` | Oferta de RevenueCat con el anual rebajado de la oferta única. En Firebase: `oferta_unica` | vacío = sin oferta única |
+| `paywall_charity_enabled` | `true` / `false`: frase de la donación encima de los planes (desde la 1.2.2) | `false` |
+
+### Ofertas (RevenueCat)
+- `oferta_unica` (creada el 23 dic 2026): paquete anual con `ee.bikain.bibliachat.premium.annual.offer` (19,99 USD, sin prueba ni oferta introductoria), adjuntado a `premium`. El producto está en revisión de Apple; hasta que lo aprueben la tienda no lo entrega en producción y la oferta única no aparece.
+
+### Analytics de compra
+- `purchase_attempt` y `purchase_cancelled` llevan `plan_type`, `with_trial` y `trial_check` (eligible / ineligible / unknown / unknown_cached / cached / not_checked / qa). `purchase_failed` lleva `error_code`.
+- Al publicar la 1.2.3: registrar en GA4 las dimensiones personalizadas `with_trial`, `trial_check` y `error_code`.
+
+### Pendientes
+- [ ] Compilar la 1.2.3 en Codemagic (Xcode 26.6), probarla en TestFlight y enviarla a Apple.
+- [ ] Comparar el % de usuarios nuevos que pagan en 7 días con el de la 1.2.2; si empeora, `paywall_dismissible = false`.
+- [ ] `paywall_charity_enabled` a `false` mientras no se esté donando.
+- [ ] Cargar el calendario litúrgico de 2027 antes del 31 dic 2026 (el SQL ya está generado en `supabase/migrations/liturgical_data/`).
+
 ## Comandos Útiles
 ```bash
 # Flutter
