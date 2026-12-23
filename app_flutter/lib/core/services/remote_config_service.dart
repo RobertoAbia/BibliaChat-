@@ -47,6 +47,12 @@ class RemoteConfigService {
   /// cuando las donaciones sean reales.
   static const String paywallCharityEnabledKey = 'paywall_charity_enabled';
 
+  /// Si true, el paywall de entrada (tras el onboarding y al abrir la app sin
+  /// ser premium) se puede cerrar con una X que aparece a los 3 segundos, y
+  /// quien la cierra entra a la app en modo gratis (5 mensajes de chat al
+  /// día, etc.). Por defecto false: paywall obligatorio.
+  static const String paywallDismissibleKey = 'paywall_dismissible';
+
   FirebaseRemoteConfig? _rc;
 
   /// Valores forzados para tests (clave → valor), con prioridad sobre
@@ -77,6 +83,7 @@ class RemoteConfigService {
         paywallDefaultPlanKey: 'auto',
         paywallFirstPlanKey: 'short',
         paywallCharityEnabledKey: false,
+        paywallDismissibleKey: false,
       });
       // Aplica los últimos valores fetchados (cacheados en disco) sin red.
       await rc.activate();
@@ -139,6 +146,9 @@ class RemoteConfigService {
 
   /// Si se muestra la línea benéfica en el paywall (default false).
   bool get paywallCharityEnabled => _bool(paywallCharityEnabledKey) ?? false;
+
+  /// Si el paywall de entrada se puede cerrar (default false).
+  bool get paywallDismissible => _bool(paywallDismissibleKey) ?? false;
 
   /// `long`, `short` o `auto`. Cualquier otro valor se trata como `auto`.
   String get paywallDefaultPlan {

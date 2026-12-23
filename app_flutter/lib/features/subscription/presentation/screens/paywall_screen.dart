@@ -65,11 +65,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     ref.read(subscriptionProvider.notifier).refresh();
   }
 
+  /// Paywall obligatorio: es la puerta de entrada y Remote Config no permite
+  /// cerrarla (`paywall_dismissible`). Si es false hay X a los 3 segundos.
+  bool get _hardGate =>
+      widget.gate && !RemoteConfigService().paywallDismissible;
+
   void _closePaywall() {
     // La válvula de escape del gate (planes sin cargar) NO es un dismiss
     // real: contarlo ensuciaría el embudo con salidas por fallo de
     // infraestructura indistinguibles de rechazos genuinos
-    if (!widget.gate) {
+    if (!_hardGate) {
       AnalyticsService().logPaywallDismissed(source: widget.source);
     }
     if (context.canPop()) {
@@ -81,7 +86,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
   /// Pantalla mientras cargan los planes (o si no cargan). Nunca precios mock.
   Widget _buildPlansLoadingScaffold(BuildContext context) {
-    final showEscape = (!widget.gate || _plansTimedOut) && _canClose;
+    final showEscape = (!_hardGate || _plansTimedOut) && _canClose;
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(gradient: AppTheme.backgroundGradient),
@@ -694,7 +699,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       ),
       // Botón X flotante — oculto en modo gate (hard paywall: no se puede cerrar)
       floatingActionButtonLocation: FloatingActionButtonLocation.miniStartTop,
-      floatingActionButton: widget.gate
+      floatingActionButton: _hardGate
           ? null
           : Padding(
         padding: const EdgeInsets.only(top: 4),

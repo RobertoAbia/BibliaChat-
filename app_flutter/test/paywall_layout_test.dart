@@ -243,6 +243,27 @@ void main() {
       await _dispose(tester);
     });
 
+    testWidgets('por defecto el paywall de entrada no se puede cerrar',
+        (tester) async {
+      await _pumpPaywall(tester, size: size, plans: plans);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.byIcon(Icons.close), findsNothing);
+      await _dispose(tester);
+    });
+
+    testWidgets('paywall_dismissible=true muestra la X a los 3 segundos',
+        (tester) async {
+      RemoteConfigService.debugOverrides = {
+        RemoteConfigService.paywallDismissibleKey: true,
+      };
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expect(find.byIcon(Icons.close), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      await _dispose(tester);
+    });
+
     testWidgets('por defecto no se muestra la línea benéfica', (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(find.textContaining('donamos 1 \$'), findsNothing);
