@@ -129,12 +129,6 @@ class _GospelStoriesScreenState extends State<GospelStoriesScreen>
       duration: Duration(seconds: _slideDuration),
     );
 
-    _progressController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _nextSlide();
-      }
-    });
-
     // Listener para el focus del campo de texto
     _messageFocusNode.addListener(() {
       setState(() {
@@ -162,8 +156,11 @@ class _GospelStoriesScreenState extends State<GospelStoriesScreen>
     _startProgress();
   }
 
+  /// Sin temporizador: la historia no avanza ni se cierra sola (a mucha
+  /// gente no le daba tiempo a leerla). La barra se pinta llena y solo se
+  /// sale con la X, el botón atrás o tocando el lado derecho.
   void _startProgress() {
-    _progressController.forward(from: 0);
+    _progressController.value = 1;
   }
 
   void _nextSlide() {
