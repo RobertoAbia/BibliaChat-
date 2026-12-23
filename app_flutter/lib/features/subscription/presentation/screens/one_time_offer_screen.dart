@@ -269,14 +269,7 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
                               ),
                       ),
                     ),
-                    TextButton(
-                      onPressed: state.isPurchasing ? null : _close,
-                      child: const Text(
-                        'No, gracias',
-                        style: TextStyle(
-                            fontSize: 14, color: AppTheme.textSecondary),
-                      ),
-                    ),
+                    const SizedBox(height: 12),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
