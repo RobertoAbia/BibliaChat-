@@ -10,6 +10,8 @@ import '../../../../core/widgets/shimmer_loading.dart';
 import '../../domain/entities/plan.dart';
 import '../../domain/entities/user_plan.dart';
 import '../providers/study_provider.dart';
+import '../../../../core/constants/route_constants.dart';
+import '../../../subscription/presentation/providers/subscription_provider.dart';
 
 class PlanDetailScreen extends ConsumerWidget {
   final String planId;
@@ -63,6 +65,13 @@ class PlanDetailScreen extends ConsumerWidget {
           orElse: () => null,
         );
     final isCompleted = userPlan?.isCompleted ?? false;
+    // Modo gratis: solo los planes que el usuario ya tiene (el del
+    // onboarding). Empezar otro es premium. Si no tiene ninguno (falló la
+    // asignación del onboarding), puede empezar uno.
+    final isLocked = !ref.watch(isPremiumProvider) &&
+        userPlansAsync.hasValue &&
+        userPlan == null &&
+        userPlans.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundDark,
@@ -385,6 +394,11 @@ class PlanDetailScreen extends ConsumerWidget {
                 onPressed: actionsState.isLoading
                     ? null
                     : () async {
+                        if (isLocked) {
+                          context.push(
+                              '${RouteConstants.paywall}?source=study_plan');
+                          return;
+                        }
                         if (isCompleted && userPlan != null) {
                           // Navigate to day 1 in readOnly mode
                           context.push('/study/day/${userPlan.id}?readOnly=true&day=1');
@@ -450,15 +464,21 @@ class PlanDetailScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
-                            isCompleted
-                                ? Icons.visibility_rounded
-                                : Icons.play_arrow_rounded,
+                            isLocked
+                                ? Icons.lock_rounded
+                                : isCompleted
+                                    ? Icons.visibility_rounded
+                                    : Icons.play_arrow_rounded,
                             color: AppTheme.textOnPrimary,
                             size: 24,
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            isCompleted ? 'Revisar contenido' : 'Comenzar plan',
+                            isLocked
+                                ? 'Desbloquear con Premium'
+                                : isCompleted
+                                    ? 'Revisar contenido'
+                                    : 'Comenzar plan',
                             style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,

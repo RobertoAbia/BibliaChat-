@@ -533,7 +533,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 const SizedBox(height: 20),
                 // Explicación
                 Text(
-                  'Completa las 3 reflexiones cada día para mantener tu racha activa.',
+                  'Completa las reflexiones de cada día para mantener tu racha activa.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppTheme.textSecondary,
                         height: 1.4,
@@ -674,6 +674,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     if (userId == null) return;
 
+    // La tercera reflexión ("Para hoy", la actividad del día) es premium.
+    if (slideIndex == 2 && !ref.read(isPremiumProvider)) {
+      context.push('${RouteConstants.paywall}?source=daily_activity');
+      return;
+    }
+
     // Recuperar días pasados es función premium. El gate de _onLockedDayTapped
     // no basta: se podía llegar aquí con un día pasado ya seleccionado
     // (p.ej. _selectedDate rancio tras medianoche).
@@ -740,7 +746,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final viewedSlides = await service.getViewedSlides(userId, progressDate);
     debugPrint('After Stories: viewedSlides = $viewedSlides (length=${viewedSlides.length})');
 
-    if (viewedSlides.length >= 3) {
+    if (viewedSlides.length >= ref.read(requiredSlidesProvider)) {
       final bool marked;
       final String snackMessage;
 
@@ -810,6 +816,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       data: (profile) => profile?.denomination == Denomination.catolica,
     ) ?? false;
     final sectionTitle = 'Reflexiones del día';
+    final isPremium = ref.watch(isPremiumProvider);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -858,13 +865,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           const SizedBox(height: 16),
 
           // Practical Exercise Card - Opens Stories at slide 2
+          // Solo premium: en modo gratis sale con candado y abre el paywall.
           _ContentCard(
-            label: 'PARA HOY',
+            label: isPremium ? 'PARA HOY' : 'PARA HOY · PREMIUM',
             duration: '1 MIN',
             title: 'Tu acción del día',
-            icon: Icons.favorite_outline,
+            icon: isPremium ? Icons.favorite_outline : Icons.lock_outline,
             delay: 200,
-            isNew: hasContent && !viewedSlides.contains(2),
+            isNew: isPremium && hasContent && !viewedSlides.contains(2),
             onTap: () => _openStoriesAtIndex(2, forDate: forDate),
           ),
 

@@ -10,6 +10,7 @@ import '../../../../core/widgets/shimmer_loading.dart';
 import '../../domain/entities/plan.dart';
 import '../../domain/entities/user_plan.dart';
 import '../providers/study_provider.dart';
+import '../../../subscription/presentation/providers/subscription_provider.dart';
 
 class StudyScreen extends ConsumerStatefulWidget {
   const StudyScreen({super.key});
@@ -189,6 +190,10 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
 
                       // Get user plans list (empty if loading/error)
                       final userPlans = userPlansAsync.valueOrNull ?? [];
+                      // Modo gratis: empezar un plan nuevo es premium (ver
+                      // plan_detail_screen).
+                      final lockNewPlans = !ref.watch(isPremiumProvider) &&
+                          userPlans.isNotEmpty;
 
                       return ListView.builder(
                         shrinkWrap: true,
@@ -208,6 +213,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                               plan: plan,
                               gradient: _getGradientForPlan(plan),
                               userPlan: userPlan,
+                              locked: lockNewPlans && userPlan == null,
                             ),
                           );
                         },
@@ -767,11 +773,13 @@ class _StudyPlanTile extends ConsumerStatefulWidget {
   final Plan plan;
   final LinearGradient gradient;
   final UserPlan? userPlan;
+  final bool locked;
 
   const _StudyPlanTile({
     required this.plan,
     required this.gradient,
     this.userPlan,
+    this.locked = false,
   });
 
   bool get isCompleted => userPlan?.isCompleted ?? false;
@@ -956,8 +964,10 @@ class _StudyPlanTileState extends ConsumerState<_StudyPlanTile>
                       color: const Color(0xFFD0D8E4),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.arrow_forward_ios,
+                    child: Icon(
+                      widget.locked
+                          ? Icons.lock_rounded
+                          : Icons.arrow_forward_ios,
                       color: AppTheme.textSecondary,
                       size: 14,
                     ),

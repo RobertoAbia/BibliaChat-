@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/providers/story_viewed_provider.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
+import '../../../subscription/presentation/providers/subscription_provider.dart';
 import '../../data/datasources/daily_activity_remote_datasource.dart';
 
 /// Provider para el datasource de actividad diaria.
@@ -11,12 +12,19 @@ final dailyActivityDatasourceProvider = Provider<DailyActivityRemoteDatasource>(
   (ref) => DailyActivityRemoteDatasource(Supabase.instance.client),
 );
 
+/// Reflexiones que hay que ver para completar el día. La tercera ("Para
+/// hoy") es solo para premium, así que en modo gratis el día se completa (y
+/// la racha sube) con las dos primeras.
+final requiredSlidesProvider =
+    Provider<int>((ref) => ref.watch(isPremiumProvider) ? 3 : 2);
+
 /// Provider del progreso de hoy (0-100) basado en slides vistos.
-/// 0 slides = 0%, 1 slide = 33%, 2 slides = 67%, 3 slides = 100%
+/// Premium: 0 / 33 / 67 / 100 %. Gratis: 0 / 50 / 100 %.
 final todayProgressProvider = Provider<int>((ref) {
   final viewedSlidesAsync = ref.watch(viewedSlidesProvider);
   final viewedSlides = viewedSlidesAsync.valueOrNull ?? <int>{};
-  return (viewedSlides.length / 3 * 100).round();
+  final required = ref.watch(requiredSlidesProvider);
+  return (viewedSlides.length / required * 100).round().clamp(0, 100);
 });
 
 /// Provider de la racha actual (días consecutivos completados) desde Supabase.
