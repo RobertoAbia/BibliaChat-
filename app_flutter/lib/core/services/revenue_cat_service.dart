@@ -222,10 +222,22 @@ class RevenueCatService {
   /// Permite que el paywall lo lea de forma síncrona en el primer frame.
   bool? get trialEligible => _qaForceTrial ? true : _trialEligible;
 
+  /// De dónde sale [trialEligible], para analytics: 'eligible' / 'ineligible'
+  /// (respuesta de Apple en esta sesión), 'unknown' / 'unknown_cached' (Apple
+  /// no lo supo decir o falló; sin caché o usando la del disco), 'cached'
+  /// (solo el valor del disco), 'not_checked' o 'qa' (modo pruebas).
+  /// Sirve para medir cuántas veces el paywall promete una prueba que Apple
+  /// podría no conceder.
+  String get trialCheck => _qaForceTrial ? 'qa' : _trialCheck;
+  String _trialCheck = 'not_checked';
+
   /// Inyecta un valor persistido (desde SharedPreferences) si aún no se conoce
   /// en esta sesión. Lo usa el splash para el paywall-puerta en cold start.
   void seedTrialEligibility(bool? value) {
-    if (value != null) _trialEligible ??= value;
+    if (value != null && _trialEligible == null) {
+      _trialEligible = value;
+      _trialCheck = 'cached';
+    }
   }
 
   /// Comprueba si el usuario es elegible para el trial de alguno de los
@@ -255,12 +267,15 @@ class RevenueCatService {
       }
       if (eligible != null) {
         _trialEligible = eligible;
+        _trialCheck = eligible ? 'eligible' : 'ineligible';
         _persistEligibility(eligible);
         return eligible;
       }
+      _trialCheck = _trialEligible != null ? 'unknown_cached' : 'unknown';
       return _trialEligible ?? true;
     } catch (e) {
       if (kDebugMode) debugPrint('RevenueCat: eligibility check failed - $e');
+      _trialCheck = _trialEligible != null ? 'unknown_cached' : 'unknown';
       return _trialEligible ?? true;
     }
   }
@@ -329,7 +344,11 @@ class RevenueCatService {
   }
 
   /// Returns: true = success, false = error, null = user cancelled
+  /// Motivo del último fallo de [purchasePackage] (null si no falló).
+  PurchasesErrorCode? lastPurchaseError;
+
   Future<bool?> purchasePackage(Package package) async {
+    lastPurchaseError = null;
     if (!isAvailable) return false;
     try {
       await Purchases.purchasePackage(package);
@@ -347,9 +366,11 @@ class RevenueCatService {
         debugPrint('RevenueCat: purchase cancelled by user');
         return null;
       }
+      lastPurchaseError = PurchasesErrorHelper.getErrorCode(e);
       debugPrint('RevenueCat: purchasePackage error - $e');
       return false;
     } catch (e) {
+      lastPurchaseError = PurchasesErrorCode.unknownError;
       debugPrint('RevenueCat: purchasePackage error - $e');
       return false;
     }
@@ -420,6 +441,7 @@ class RevenueCatService {
   /// herede el premium ni la elegibilidad de trial del usuario anterior.
   Future<void> clearCachedUserState() async {
     _trialEligible = null;
+    _trialCheck = 'not_checked';
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(trialEligibleCacheKey);

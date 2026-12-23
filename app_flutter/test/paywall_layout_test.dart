@@ -215,6 +215,18 @@ void main() {
       await _dispose(tester);
     });
 
+    testWidgets('con prueba, la frase sobre el botón dice el precio',
+        (tester) async {
+      // Sin el precio aquí, la hoja de Apple es la primera en enseñarlo y
+      // 9 de cada 10 cancelaban (GA4, 6-22 dic 2026).
+      await _pumpPaywall(tester, size: size, plans: plans);
+      expect(
+        find.text('Hoy no se te cobra nada. Después, 17,99 €/mes.'),
+        findsOneWidget,
+      );
+      await _dispose(tester);
+    });
+
     testWidgets('los dos primeros pasos del calendario caben en un renglón',
         (tester) async {
       // 375 px: iPhone SE 2ª/3ª y mini. El último paso ya ocupa dos renglones;

@@ -129,8 +129,9 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
     // fuerza la elegibilidad, igual que en la pantalla).
     final withTrial = PaywallPricing.hasFreeTrial(package) &&
         _revenueCatService.trialEligible != false;
-    AnalyticsService()
-        .logPurchaseAttempt(planType: planType, withTrial: withTrial);
+    final trialCheck = _revenueCatService.trialCheck;
+    AnalyticsService().logPurchaseAttempt(
+        planType: planType, withTrial: withTrial, trialCheck: trialCheck);
 
     final result = await _revenueCatService.purchasePackage(package);
 
@@ -149,15 +150,25 @@ class SubscriptionNotifier extends StateNotifier<SubscriptionState> {
       return !wasPremium; // false si ya era premium (no navegar a success)
     } else if (result == null) {
       // User cancelled — no error message
-      AnalyticsService()
-          .logPurchaseCancelled(planType: planType, withTrial: withTrial);
+      AnalyticsService().logPurchaseCancelled(
+          planType: planType, withTrial: withTrial, trialCheck: trialCheck);
       state = state.copyWith(isPurchasing: false);
       return false;
     } else {
-      AnalyticsService().logPurchaseFailed(planType: planType);
+      final errorCode = _revenueCatService.lastPurchaseError;
+      AnalyticsService().logPurchaseFailed(
+        planType: planType,
+        errorCode: errorCode?.name ?? 'sdk_unavailable',
+      );
+      // Pago pendiente (tarjeta por verificar, "Pedir la compra" de un
+      // menor...): no es un fallo, Apple puede completarlo más tarde y
+      // RevenueCat activará el premium solo.
       state = state.copyWith(
         isPurchasing: false,
-        error: 'No se pudo completar la compra',
+        error: errorCode == PurchasesErrorCode.paymentPendingError
+            ? 'Tu compra está pendiente de aprobación. Cuando Apple la '
+                'confirme, tendrás acceso completo.'
+            : 'No se pudo completar la compra',
       );
       return false;
     }

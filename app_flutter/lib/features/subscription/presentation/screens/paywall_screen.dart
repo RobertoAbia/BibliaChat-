@@ -524,11 +524,10 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                         Flexible(
                           child: Text(
                             showTrialCopy
-                                // Sin precio a propósito (decisión de Roberto,
-                                // 4 dic 2026): el precio va en la tarjeta del
-                                // plan. Si Apple rechaza por 3.1.2, restaurar
-                                // "Después, $selectedPrice$selectedSuffix."
-                                ? 'Hoy no se te cobra nada.'
+                                // Con precio (23 dic 2026): sin él, 9 de cada
+                                // 10 cancelaban en la hoja de Apple al ver
+                                // el precio por primera vez.
+                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
                                 : selectedIntro != null
                                     ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
                                     : 'Cancela en cualquier momento, sin compromiso.',

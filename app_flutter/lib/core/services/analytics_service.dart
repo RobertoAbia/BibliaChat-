@@ -225,9 +225,12 @@ class AnalyticsService {
   /// `with_trial`: 'yes' si el plan pintaba prueba gratuita al pulsar.
   /// Junto con purchase_cancelled y subscription_started permite separar
   /// "no pulsa" de "pulsa y se arrepiente en la hoja de Apple".
+  /// `trial_check`: qué respondió Apple sobre la elegibilidad de la prueba
+  /// (ver RevenueCatService.trialCheck).
   Future<void> logPurchaseAttempt({
     required String planType,
     required bool withTrial,
+    required String trialCheck,
   }) async {
     if (kIsWeb) return;
     await _analytics.logEvent(
@@ -235,6 +238,7 @@ class AnalyticsService {
       parameters: {
         'plan_type': planType,
         'with_trial': withTrial ? 'yes' : 'no',
+        'trial_check': trialCheck,
       },
     );
   }
@@ -243,6 +247,7 @@ class AnalyticsService {
   Future<void> logPurchaseCancelled({
     required String planType,
     required bool withTrial,
+    required String trialCheck,
   }) async {
     if (kIsWeb) return;
     await _analytics.logEvent(
@@ -250,17 +255,24 @@ class AnalyticsService {
       parameters: {
         'plan_type': planType,
         'with_trial': withTrial ? 'yes' : 'no',
+        'trial_check': trialCheck,
       },
     );
   }
 
-  /// La compra falla por un error (tienda, red...), no por el usuario
-  Future<void> logPurchaseFailed({required String planType}) async {
+  /// La compra falla por un error (tienda, red...), no por el usuario.
+  /// `error_code`: nombre del PurchasesErrorCode de RevenueCat
+  /// (p. ej. paymentPendingError, purchaseNotAllowedError, networkError).
+  Future<void> logPurchaseFailed({
+    required String planType,
+    required String errorCode,
+  }) async {
     if (kIsWeb) return;
     await _analytics.logEvent(
       name: 'purchase_failed',
       parameters: {
         'plan_type': planType,
+        'error_code': errorCode,
       },
     );
   }
