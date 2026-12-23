@@ -493,6 +493,7 @@ void main() {
         // 17,99 € durante un año = 215,88 €), no el anual de 44,99 €.
         expect(find.text('Antes de irte: 90 % de descuento'), findsOneWidget);
         expect(find.text('215,88 €'), findsOneWidget);
+        expect(find.text('Frente a 1 año de Acceso Mensual'), findsOneWidget);
         expect(find.text('22,49 €/año'), findsOneWidget);
         expect(
             find.text('Se renueva a 22,49 €/año. Cancela cuando quieras.'),

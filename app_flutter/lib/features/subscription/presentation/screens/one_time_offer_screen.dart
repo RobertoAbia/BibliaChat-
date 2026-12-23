@@ -183,6 +183,18 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
                                     color: AppTheme.textSecondary),
                               ),
                             ],
+                            // De dónde sale el precio tachado: no es un
+                            // precio de la tienda, es una cuenta.
+                            if (reference != null) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                reference.label,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.textTertiary),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -323,7 +335,7 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
   /// Lo que costaría el periodo de la oferta con el plan menos ventajoso
   /// del paywall (p. ej. un año pagando el semanal) y el % que ahorra la
   /// oferta frente a eso. Null si no hay con qué comparar o no hay ahorro.
-  static ({String priceString, int percent})? _referenceCost(
+  static ({String priceString, int percent, String label})? _referenceCost(
       Package offer, List<Package?> plans) {
     final offerPeriod = BillingPeriod.of(offer);
     final offerPrice = offer.storeProduct.price;
@@ -343,6 +355,10 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
     return (
       priceString: PaywallPricing.formatLike(worstCost, worst.storeProduct),
       percent: ((1 - offerPrice / worstCost) * 100).round(),
+      // Ej.: "Frente a 1 año de Acceso Semanal" (el nombre de la tarjeta
+      // del paywall).
+      label: 'Frente a ${offerPeriod.durationPhrase} de '
+          '${BillingPeriod.of(worst)!.accessTitle}',
     );
   }
 }
