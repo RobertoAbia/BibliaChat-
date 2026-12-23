@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/route_constants.dart';
 import '../../../../core/services/analytics_service.dart';
@@ -27,6 +28,18 @@ class PaywallScreen extends ConsumerStatefulWidget {
   final String source;
 
   const PaywallScreen({super.key, this.gate = false, this.source = 'onboarding'});
+
+  /// Última vez (ms) que se mostró el paywall de entrada en este dispositivo.
+  static const String gateLastShownKey = 'gate_paywall_last_shown';
+
+  /// Con el paywall cerrable, al abrir la app solo se enseña cada 3 días
+  /// (si saliera en cada apertura, quien usa la app a diario en modo gratis
+  /// acabaría harto).
+  static bool isGateDue(int? lastShownMs, DateTime now) {
+    if (lastShownMs == null) return true;
+    final last = DateTime.fromMillisecondsSinceEpoch(lastShownMs);
+    return now.difference(last) >= const Duration(days: 3);
+  }
 
   @override
   ConsumerState<PaywallScreen> createState() => _PaywallScreenState();
@@ -210,6 +223,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       // los paquetes, sin parpadeo porque se parte del valor cacheado.
     }
     AnalyticsService().logPaywallViewed(source: widget.source);
+    if (widget.gate) {
+      SharedPreferences.getInstance().then((prefs) => prefs.setInt(
+          PaywallScreen.gateLastShownKey,
+          DateTime.now().millisecondsSinceEpoch));
+    }
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) setState(() => _canClose = true);
     });

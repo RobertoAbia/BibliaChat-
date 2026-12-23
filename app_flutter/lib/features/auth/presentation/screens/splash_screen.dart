@@ -9,6 +9,7 @@ import '../../../../core/constants/route_constants.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/services/analytics_service.dart';
 import '../../../../core/services/notification_service.dart';
+import '../../../../core/services/remote_config_service.dart';
 import '../../../../core/services/revenue_cat_service.dart';
 import '../../../../core/services/widget_service.dart';
 import '../../../daily_gospel/presentation/providers/daily_gospel_provider.dart';
@@ -16,6 +17,7 @@ import '../../../home/presentation/providers/daily_progress_provider.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/providers/user_profile_provider.dart';
 import '../../../study/presentation/providers/study_provider.dart';
+import '../../../subscription/presentation/screens/paywall_screen.dart';
 
 /// Splash screen — check auth local + navegar rápido.
 /// Servicios de red se lanzan en background DESPUÉS de navegar.
@@ -108,7 +110,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         final isPremium =
             prefs.getBool(RevenueCatService.premiumCacheKey) ?? false;
         if (!mounted) return;
-        if (isPremium) {
+        // Paywall cerrable (modo gratis): al abrir la app solo se enseña cada
+        // 3 días. Con paywall obligatorio (Remote Config), siempre.
+        final gateDue = !RemoteConfigService().paywallDismissible ||
+            PaywallScreen.isGateDue(
+                prefs.getInt(PaywallScreen.gateLastShownKey), DateTime.now());
+        if (isPremium || !gateDue) {
           // Precargar datos de Home (con timeout, splash nativa cubre la espera)
           await _preloadHomeData();
           if (!mounted) return;

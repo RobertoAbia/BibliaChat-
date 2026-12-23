@@ -264,6 +264,15 @@ void main() {
       await _dispose(tester);
     });
 
+    test('al abrir la app, el paywall de entrada toca cada 3 días', () {
+      final now = DateTime(2026, 12, 23, 10);
+      int ago(Duration d) => now.subtract(d).millisecondsSinceEpoch;
+      expect(PaywallScreen.isGateDue(null, now), isTrue);
+      expect(PaywallScreen.isGateDue(ago(const Duration(hours: 1)), now), isFalse);
+      expect(PaywallScreen.isGateDue(ago(const Duration(days: 2, hours: 23)), now), isFalse);
+      expect(PaywallScreen.isGateDue(ago(const Duration(days: 3)), now), isTrue);
+    });
+
     testWidgets('por defecto no se muestra la línea benéfica', (tester) async {
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(find.textContaining('donamos 1 \$'), findsNothing);
