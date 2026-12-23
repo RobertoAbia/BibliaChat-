@@ -489,8 +489,10 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Antes de irte: 50 % de descuento'), findsOneWidget);
-        expect(find.text('44,99 €'), findsOneWidget);
+        // Referencia: el plan menos ventajoso del paywall (el mensual de
+        // 17,99 € durante un año = 215,88 €), no el anual de 44,99 €.
+        expect(find.text('Antes de irte: 90 % de descuento'), findsOneWidget);
+        expect(find.text('215,88 €'), findsOneWidget);
         expect(find.text('22,49 €/año'), findsOneWidget);
         expect(
             find.text('Se renueva a 22,49 €/año. Cancela cuando quieras.'),

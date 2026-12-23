@@ -59,7 +59,7 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(subscriptionProvider);
     final offer = ref.watch(oneTimeOfferPackageProvider);
-    final regular = ref.watch(paywallPlansProvider).long;
+    final plans = ref.watch(paywallPlansProvider);
 
     // Sin producto (oferta mal configurada o sin red): no hay nada que
     // ofrecer; seguir a la app.
@@ -73,8 +73,10 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
     final period = BillingPeriod.of(offer);
     final price = offer.storeProduct.priceString;
     final suffix = period?.unitSuffix ?? '';
-    // Descuento frente al plan largo del paywall (mismo periodo y más caro).
-    final percent = _discountPercent(offer, regular);
+    // Descuento frente al plan MENOS ventajoso del paywall principal (el
+    // que más cuesta por día), pagado durante el periodo de la oferta.
+    final reference = _referenceCost(offer, [plans.long, plans.short]);
+    final percent = reference?.percent;
     final perMonth = PaywallPricing.equivalentPrice(offer, BillingPeriod.month);
 
     return Scaffold(
@@ -157,7 +159,7 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
                             const SizedBox(height: 8),
                             if (percent != null)
                               Text(
-                                regular!.storeProduct.priceString,
+                                reference!.priceString,
                                 style: const TextStyle(
                                   fontSize: 16,
                                   color: AppTheme.textTertiary,
@@ -318,16 +320,29 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
     );
   }
 
-  /// % de descuento de la oferta frente al plan largo del paywall. Null si
-  /// no son comparables (distinto periodo) o si la oferta no es más barata.
-  static int? _discountPercent(Package offer, Package? regular) {
-    final op = BillingPeriod.of(offer);
-    final rp = BillingPeriod.of(regular);
-    if (regular == null || op == null || rp == null) return null;
-    if ((op.days - rp.days).abs() > 1) return null;
-    final o = offer.storeProduct.price;
-    final r = regular.storeProduct.price;
-    if (o <= 0 || r <= o) return null;
-    return ((1 - o / r) * 100).round();
+  /// Lo que costaría el periodo de la oferta con el plan menos ventajoso
+  /// del paywall (p. ej. un año pagando el semanal) y el % que ahorra la
+  /// oferta frente a eso. Null si no hay con qué comparar o no hay ahorro.
+  static ({String priceString, int percent})? _referenceCost(
+      Package offer, List<Package?> plans) {
+    final offerPeriod = BillingPeriod.of(offer);
+    final offerPrice = offer.storeProduct.price;
+    if (offerPeriod == null || offerPrice <= 0) return null;
+    Package? worst;
+    double worstCost = 0;
+    for (final plan in plans) {
+      final period = BillingPeriod.of(plan);
+      if (plan == null || period == null) continue;
+      final cost = plan.storeProduct.price * offerPeriod.days / period.days;
+      if (cost > worstCost) {
+        worst = plan;
+        worstCost = cost;
+      }
+    }
+    if (worst == null || worstCost <= offerPrice) return null;
+    return (
+      priceString: PaywallPricing.formatLike(worstCost, worst.storeProduct),
+      percent: ((1 - offerPrice / worstCost) * 100).round(),
+    );
   }
 }
