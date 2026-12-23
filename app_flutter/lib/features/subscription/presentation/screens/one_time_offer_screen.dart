@@ -94,136 +94,241 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: AppTheme.errorColor,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Text(
-                          'OFERTA ÚNICA DE BIENVENIDA',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        percent != null
-                            ? 'Antes de irte: $percent % de descuento'
-                            : 'Antes de irte: una oferta solo para ti',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textPrimary,
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      const Text(
-                        'Solo verás esta oferta una vez.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 15, color: AppTheme.textSecondary),
-                      ),
-                      const SizedBox(height: 24),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 20),
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceDark,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                              color: AppTheme.primaryColor, width: 2),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              period?.accessTitle ?? 'Acceso completo',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppTheme.textSecondary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            if (percent != null)
-                              Text(
-                                reference!.priceString,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  color: AppTheme.textTertiary,
-                                  decoration: TextDecoration.lineThrough,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: ConstrainedBox(
+                      constraints:
+                          BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              gradient: AppTheme.goldGradient,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      AppTheme.primaryColor.withOpacity(0.3),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 6),
                                 ),
-                              ),
-                            Text(
-                              '$price$suffix',
-                              style: const TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
+                              ],
+                            ),
+                            child: const Icon(Icons.card_giftcard_rounded,
+                                size: 32, color: Colors.white),
+                          ),
+                          const SizedBox(height: 16),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.errorColor.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Text(
+                              'OFERTA ÚNICA DE BIENVENIDA',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.errorColor,
+                                letterSpacing: 0.8,
                               ),
                             ),
-                            if (perMonth != null) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                'Equivale a $perMonth al mes',
-                                style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppTheme.textSecondary),
-                              ),
-                            ],
-                            // De dónde sale el precio tachado: no es un
-                            // precio de la tienda, es una cuenta.
-                            if (reference != null) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                reference.label,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppTheme.textTertiary),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-                      for (final text in const [
-                        'Chat ilimitado',
-                        'Todos los planes de estudio',
-                        'Tu actividad de cada día',
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.check_circle,
-                                  size: 18, color: AppTheme.primaryColor),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  text,
+                          ),
+                          const SizedBox(height: 14),
+                          Text.rich(
+                            TextSpan(
+                              text: 'Antes de irte,\n',
+                              children: [
+                                TextSpan(
+                                  text: percent != null
+                                      ? '$percent % de descuento'
+                                      : 'una oferta solo para ti',
                                   style: const TextStyle(
-                                      fontSize: 15,
-                                      color: AppTheme.textPrimary),
+                                      color: AppTheme.primaryColor),
+                                ),
+                              ],
+                            ),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textPrimary,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Solo verás esta oferta una vez.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 15, color: AppTheme.textSecondary),
+                          ),
+                          const SizedBox(height: 30),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.surfaceDark,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                      color: AppTheme.primaryColor, width: 2),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppTheme.primaryColor
+                                          .withOpacity(0.12),
+                                      blurRadius: 24,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      period?.accessTitle ?? 'Acceso completo',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.baseline,
+                                        textBaseline: TextBaseline.alphabetic,
+                                        children: [
+                                          if (percent != null) ...[
+                                            Text(
+                                              reference!.priceString,
+                                              style: const TextStyle(
+                                                fontSize: 18,
+                                                color: AppTheme.textTertiary,
+                                                decoration:
+                                                    TextDecoration.lineThrough,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                          ],
+                                          Text(
+                                            '$price$suffix',
+                                            style: const TextStyle(
+                                              fontSize: 34,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppTheme.textPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    // De dónde sale el precio tachado: no es
+                                    // un precio de la tienda, es una cuenta.
+                                    if (reference != null) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        reference.label,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppTheme.textTertiary),
+                                      ),
+                                    ],
+                                    if (perMonth != null) ...[
+                                      const SizedBox(height: 12),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 12, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.primaryColor
+                                              .withOpacity(0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          'Equivale a $perMonth al mes',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.primaryDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(vertical: 16),
+                                      child: Divider(
+                                          height: 1,
+                                          color: AppTheme.surfaceLight),
+                                    ),
+                                    for (final text in const [
+                                      'Chat ilimitado',
+                                      'Todos los planes de estudio',
+                                      'Tu actividad de cada día',
+                                    ])
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(bottom: 10),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.check_circle,
+                                                size: 20,
+                                                color: AppTheme.primaryColor),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                text,
+                                                style: const TextStyle(
+                                                    fontSize: 15,
+                                                    color:
+                                                        AppTheme.textPrimary),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
+                              if (percent != null)
+                                Positioned(
+                                  top: -13,
+                                  right: 18,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.errorColor,
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      'AHORRA $percent %',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
-                        ),
-                    ],
+                          const SizedBox(height: 16),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -253,6 +358,13 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
                       decoration: BoxDecoration(
                         gradient: AppTheme.goldGradient,
                         borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.primaryColor.withOpacity(0.3),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
                       child: ElevatedButton(
                         onPressed: state.isPurchasing ? null : _buy,
@@ -273,13 +385,21 @@ class _OneTimeOfferScreenState extends ConsumerState<OneTimeOfferScreen> {
                                 child: CircularProgressIndicator(
                                     color: Colors.white, strokeWidth: 2.5),
                               )
-                            : const Text(
-                                'Aprovechar la oferta',
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Aprovechar la oferta',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Icon(Icons.chevron_right_rounded,
+                                      color: Colors.white, size: 24),
+                                ],
                               ),
                       ),
                     ),
