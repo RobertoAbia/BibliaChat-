@@ -623,12 +623,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
           const SizedBox(height: 14),
           // Progress bar with glass effect
-          GlassContainer(
+          Container(
             height: 10,
-            borderRadius: 5,
-            blur: 3,
-            backgroundOpacity: 0.4,
-            showBorder: false,
+            width: double.infinity,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCE4EE),
+              borderRadius: BorderRadius.circular(5),
+            ),
             child: Stack(
               children: [
                 FractionallySizedBox(
@@ -867,10 +869,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           // Practical Exercise Card - Opens Stories at slide 2
           // Solo premium: en modo gratis sale con candado y abre el paywall.
           _ContentCard(
-            label: isPremium ? 'PARA HOY' : 'PARA HOY · PREMIUM',
+            label: 'PARA HOY',
             duration: '1 MIN',
             title: 'Tu acción del día',
-            icon: isPremium ? Icons.favorite_outline : Icons.lock_outline,
+            icon: isPremium ? Icons.favorite_outline : Icons.lock_rounded,
+            locked: !isPremium,
             delay: 200,
             isNew: isPremium && hasContent && !viewedSlides.contains(2),
             onTap: () => _openStoriesAtIndex(2, forDate: forDate),
@@ -1404,6 +1407,9 @@ class _ContentCard extends StatefulWidget {
   final int delay;
   final bool isNew;
 
+  /// Contenido premium para quien no paga: icono y etiqueta en dorado.
+  final bool locked;
+
   const _ContentCard({
     required this.label,
     required this.duration,
@@ -1412,6 +1418,7 @@ class _ContentCard extends StatefulWidget {
     required this.onTap,
     this.delay = 0,
     this.isNew = false,
+    this.locked = false,
   });
 
   @override
@@ -1420,6 +1427,12 @@ class _ContentCard extends StatefulWidget {
 
 class _ContentCardState extends State<_ContentCard>
     with SingleTickerProviderStateMixin {
+  static const LinearGradient _premiumGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [AppTheme.goldLight, AppTheme.goldDark],
+  );
+
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
 
@@ -1457,11 +1470,24 @@ class _ContentCardState extends State<_ContentCard>
             child: child,
           );
         },
-        child: GlassContainer(
+        child: Container(
             padding: const EdgeInsets.all(18),
-            borderRadius: 20,
-            blur: 8,
-            backgroundOpacity: 0.4,
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceDark,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: widget.locked
+                    ? AppTheme.goldColor.withOpacity(0.35)
+                    : const Color(0xFFE3EAF3),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.textPrimary.withOpacity(0.06),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
             child: Row(
               children: [
                 // Icon with optional golden ring
@@ -1488,27 +1514,32 @@ class _ContentCardState extends State<_ContentCard>
                     Container(
                       width: 52,
                       height: 52,
-                      margin: widget.isNew
-                          ? const EdgeInsets.all(3)
-                          : EdgeInsets.zero,
+                      // Mismo hueco con y sin anillo: los textos de todas
+                      // las tarjetas empiezan a la misma altura.
+                      margin: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        gradient: widget.isNew ? AppTheme.goldGradient : null,
-                        color: widget.isNew
+                        gradient: widget.locked
+                            ? _premiumGradient
+                            : (widget.isNew ? AppTheme.goldGradient : null),
+                        color: widget.isNew || widget.locked
                             ? null
                             : AppTheme.primaryColor.withOpacity(0.15),
                         borderRadius: BorderRadius.circular(14),
-                        border: widget.isNew
-                            ? Border.all(
-                                color: AppTheme.backgroundDark,
-                                width: 2,
-                              )
-                            : Border.all(
-                                color: AppTheme.primaryColor.withOpacity(0.2),
-                              ),
+                        border: widget.locked
+                            ? null
+                            : widget.isNew
+                                ? Border.all(
+                                    color: AppTheme.backgroundDark,
+                                    width: 2,
+                                  )
+                                : Border.all(
+                                    color:
+                                        AppTheme.primaryColor.withOpacity(0.2),
+                                  ),
                       ),
                       child: Icon(
                         widget.icon,
-                        color: widget.isNew
+                        color: widget.isNew || widget.locked
                             ? AppTheme.textOnPrimary
                             : AppTheme.primaryColor,
                         size: 26,
@@ -1566,7 +1597,32 @@ class _ContentCardState extends State<_ContentCard>
                               ),
                             ),
                           ],
-                          if (!widget.isNew) ...[
+                          if (widget.locked) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: _premiumGradient,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'PREMIUM',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: AppTheme.textOnPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 8,
+                                      letterSpacing: 0.5,
+                                    ),
+                              ),
+                            ),
+                          ],
+                          if (!widget.isNew && !widget.locked) ...[
                             const SizedBox(width: 8),
                             Container(
                               width: 4,
@@ -1602,18 +1658,22 @@ class _ContentCardState extends State<_ContentCard>
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: widget.isNew
-                        ? AppTheme.primaryColor.withOpacity(0.2)
-                        : const Color(0xFFD0D8E4),
+                    color: widget.locked
+                        ? AppTheme.goldColor.withOpacity(0.18)
+                        : widget.isNew
+                            ? AppTheme.primaryColor.withOpacity(0.2)
+                            : const Color(0xFFE3EAF3),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     widget.isNew
                         ? Icons.play_arrow_rounded
                         : Icons.chevron_right,
-                    color: widget.isNew
-                        ? AppTheme.primaryColor
-                        : AppTheme.textSecondary,
+                    color: widget.locked
+                        ? AppTheme.goldDark
+                        : widget.isNew
+                            ? AppTheme.primaryColor
+                            : AppTheme.textSecondary,
                     size: widget.isNew ? 22 : 20,
                   ),
                 ),
