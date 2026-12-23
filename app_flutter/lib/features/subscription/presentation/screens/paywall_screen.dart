@@ -432,7 +432,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const SizedBox(height: 24),
+                            // Con X para cerrar, el titular baja para no
+                            // quedar debajo de ella.
+                            SizedBox(height: _hardGate ? 24 : 48),
 
                             // La cabecera acompaña al plan seleccionado: con
                             // prueba gratuita explica cómo funciona la prueba;
@@ -516,7 +518,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                               plan: _Plan.long,
                               title: longPeriod?.accessTitle ?? 'Acceso Premium',
                               subtitle: longIntro != null
-                                  ? '$longIntro · Después, $longPrice${longPeriod?.unitSuffix ?? ''}'
+                                  ? '$longIntro · Después $longPrice${longPeriod?.unitSuffix ?? ''}'
                                   : '$longPrice${longPeriod?.unitSuffix ?? ''}',
                               priceValue: longEquivalent ?? longPrice,
                               priceUnit: (longEquivalent != null
@@ -536,7 +538,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                               title:
                                   shortPeriod?.accessTitle ?? 'Acceso Premium',
                               subtitle: shortIntro != null
-                                  ? '$shortIntro · Después, $shortPrice${shortPeriod?.unitSuffix ?? ''}'
+                                  ? '$shortIntro · Después $shortPrice${shortPeriod?.unitSuffix ?? ''}'
                                   : null,
                               priceValue: shortPrice,
                               priceUnit: shortPeriod?.unitSuffix ?? '',
@@ -568,9 +570,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                 // Con precio (23 dic 2026): sin él, 9 de cada
                                 // 10 cancelaban en la hoja de Apple al ver
                                 // el precio por primera vez.
-                                ? 'Hoy no se te cobra nada. Después, $selectedPrice$selectedSuffix.'
+                                ? 'Hoy no se te cobra nada. Después $selectedPrice$selectedSuffix.'
                                 : selectedIntro != null
-                                    ? '$selectedIntro. Después, $selectedPrice$selectedSuffix. Cancela cuando quieras.'
+                                    ? '$selectedIntro. Después $selectedPrice$selectedSuffix. Cancela cuando quieras.'
                                     : 'Cancela en cualquier momento, sin compromiso.',
                             style: const TextStyle(
                               fontSize: 12,

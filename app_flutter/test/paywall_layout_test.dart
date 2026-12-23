@@ -223,7 +223,7 @@ void main() {
       // 9 de cada 10 cancelaban (GA4, 6-22 dic 2026).
       await _pumpPaywall(tester, size: size, plans: plans);
       expect(
-        find.text('Hoy no se te cobra nada. Después, 17,99 €/mes.'),
+        find.text('Hoy no se te cobra nada. Después 17,99 €/mes.'),
         findsOneWidget,
       );
       await _dispose(tester);
